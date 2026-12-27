@@ -1,0 +1,265 @@
+go version go1.24.1 linux/amd64
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+all modules verified
+   Compiling cfg-if v1.0.5
+   Compiling proc-macro2 v1.0.109
+   Compiling typenum v1.20.1
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling cpufeatures v0.3.2
+   Compiling libc v0.2.192
+   Compiling libm v0.2.16
+   Compiling hashbrown v0.17.2
+   Compiling equivalent v1.0.3
+   Compiling winnow v1.0.5
+   Compiling rustversion v1.0.23
+   Compiling zerocopy v0.8.66
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_core v1.0.230
+   Compiling konst_macro_rules v0.2.19
+   Compiling indexmap v2.15.0
+   Compiling syn v2.0.119
+   Compiling unicode-xid v0.2.6
+   Compiling hybrid-array v0.4.16
+   Compiling serde v1.0.230
+   Compiling const_format_proc_macros v0.2.37
+   Compiling parity-scale-codec v3.7.4
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling konst v0.2.20
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.3
+   Compiling rand_core v0.10.1
+   Compiling crunchy v0.2.4
+   Compiling rand_pcg v0.10.2
+   Compiling const_format v0.2.37
+   Compiling byteorder v1.5.1
+   Compiling getrandom v0.2.17
+   Compiling arrayvec v0.7.9
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling rand_core v0.6.4
+   Compiling digest v0.11.3
+   Compiling byte-slice-cast v1.2.3
+   Compiling static_assertions v1.1.0
+   Compiling sha2 v0.11.0
+   Compiling rustc-hex v2.1.0
+   Compiling hex v0.4.3
+   Compiling uint v0.10.2
+   Compiling proc-macro-crate v3.5.0
+   Compiling spectral3d v1.1.0 (./verifier/crates/spectral3d)
+   Compiling obj-asteroid v0.1.0 (./verifier/crates/obj-asteroid)
+   Compiling ppv-lite86 v0.2.21
+   Compiling parity-scale-codec-derive v3.7.4
+   Compiling rand_chacha v0.3.1
+   Compiling impl-trait-for-tuples v0.2.3
+   Compiling rand v0.8.8
+   Compiling fixed-hash v0.8.0
+   Compiling impl-codec v0.7.1
+   Compiling primitive-types v0.13.1
+   Compiling poscan v0.1.0 (./verifier/crates/poscan)
+   Compiling numen-poscan-verifier v0.1.0 (./verifier)
+    Finished `release` profile [optimized] target(s) in 10.67s
+     Running unittests src/main.rs (verifier/target/release/build/numen-poscan-verifier/d54d959066b912a7/out/numen_poscan_verifier-d54d959066b912a7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (verifier/target/release/build/obj-asteroid/5a3d4573b6dbfc15/out/obj_asteroid-5a3d4573b6dbfc15)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (verifier/target/release/build/poscan/4726be91bd8d194a/out/poscan-4726be91bd8d194a)
+
+running 11 tests
+test tests::verify_seal_rejects_malformed_bytes ... ok
+test tests::wire_mesh_roundtrips ... ok
+test tests::mesh_is_reproducible ... ok
+test tests::verify_seal_rejects_trailing_bytes ... ok
+test tests::verify_seal_rejects_tampered_nonce ... ok
+test tests::verify_seal_rejects_insufficient_difficulty ... ok
+test tests::distinct_nonces_diverge ... ok
+test tests::verify_seal_rejects_tampered_work ... ok
+test tests::verify_seal_rejects_wrong_pre_hash ... ok
+test tests::verify_seal_accepts_valid_seal ... ok
+test tests::work_is_reproducible ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/golden.rs (verifier/target/release/build/poscan/247abf0339cfc73f/out/golden-247abf0339cfc73f)
+
+running 3 tests
+test regenerate ... ignored
+test work_is_reproducible ... ok
+test work_golden_vectors ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (verifier/target/release/build/spectral3d/5e37d3400673af34/out/spectral3d-5e37d3400673af34)
+
+running 42 tests
+test e2e::degenerate_mesh_is_rejected ... ok
+test e2e::invalid_quant_scale_is_rejected ... ok
+test e2e::golden_registration_hash ... ok
+test e2e::scan_then_sketch_matches_register ... ok
+test e2e::near_regular_corner_collides_without_a_gate ... ok
+test e2e::distinct_shapes_share_no_hashes ... ok
+test e2e::stretch_changes_identity ... ok
+test e2e::rigid_scale_reorder_keep_registered_identity ... ok
+test e2e::noise_keeps_registered_identity ... ok
+test features::tests::sphere_features_match_analytic ... ok
+test features::tests::unsold_identity ... ok
+test mesh::tests::box_inertia_ratios ... ok
+test mesh::tests::box_volume_and_centroid ... ok
+test mesh::tests::closed_box_passes_check ... ok
+test mesh::tests::consistent_multipart_solid_is_accepted ... ok
+test mesh::tests::cube_is_isotropic ... ok
+test mesh::tests::degenerate_shell_is_rejected ... ok
+test mesh::tests::eigvals_are_descending ... ok
+test mesh::tests::eigvals_known_matrix ... ok
+test mesh::tests::flipped_shell_is_rejected ... ok
+test mesh::tests::inconsistent_winding_is_rejected ... ok
+test mesh::tests::inverted_orientation_same_result ... ok
+test mesh::tests::large_translation_keeps_volume_and_eigvals ... ok
+test mesh::tests::open_mesh_is_rejected ... ok
+test mesh::tests::out_of_range_index_is_rejected ... ok
+test quant::tests::drift_past_half_bucket_changes_id ... ok
+test quant::tests::far_features_differ ... ok
+test quant::tests::offsets_are_sub_bucket ... ok
+test quant::tests::protocol_string_separates_hash_universes ... ok
+test quant::tests::sketch_is_deterministic ... ok
+test quant::tests::straddle_within_half_bucket_recovers_id ... ok
+test sample::tests::subdivision_count_is_k_squared ... ok
+test sample::tests::weights_sum_to_area ... ok
+test testutil::tests::sphere_is_closed_and_outward ... ok
+test e2e::well_conditioned_shapes_are_accepted ... ok
+test features::tests::stretch_changes_eig_ratio ... ok
+test features::tests::invariance_rigid_scale_reorder ... ok
+test e2e::weak_shapes_are_rejected ... ok
+test e2e::tamper_1pct_keeps_registered_identity ... ok
+test e2e::random_rigid_poses_keep_registered_identity ... ok
+test e2e::remesh_keeps_registered_identity ... ok
+test e2e::noise_1pct_degrades_gracefully ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+   Doc-tests obj_asteroid
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests poscan
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests spectral3d
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Checking cfg-if v1.0.5
+    Checking typenum v1.20.1
+    Checking libc v0.2.192
+    Checking cpufeatures v0.3.2
+    Checking zerocopy v0.8.66
+    Checking konst_macro_rules v0.2.19
+    Checking libm v0.2.16
+    Checking serde_core v1.0.230
+    Checking static_assertions v1.1.0
+    Checking byteorder v1.5.1
+    Checking rand_core v0.10.1
+    Checking arrayvec v0.7.9
+    Checking konst v0.2.20
+    Checking byte-slice-cast v1.2.3
+    Checking rand_pcg v0.10.2
+    Checking crunchy v0.2.4
+    Checking rustc-hex v2.1.0
+    Checking hex v0.4.3
+    Checking const_format v0.2.37
+    Checking uint v0.10.2
+    Checking hybrid-array v0.4.16
+    Checking getrandom v0.2.17
+    Checking rand_core v0.6.4
+    Checking block-buffer v0.12.3
+    Checking crypto-common v0.2.2
+    Checking digest v0.11.3
+    Checking sha2 v0.11.0
+    Checking serde v1.0.230
+    Checking spectral3d v1.1.0 (./verifier/crates/spectral3d)
+    Checking parity-scale-codec v3.7.4
+    Checking obj-asteroid v0.1.0 (./verifier/crates/obj-asteroid)
+    Checking impl-codec v0.7.1
+    Checking ppv-lite86 v0.2.21
+    Checking rand_chacha v0.3.1
+    Checking rand v0.8.8
+    Checking fixed-hash v0.8.0
+    Checking primitive-types v0.13.1
+    Checking poscan v0.1.0 (./verifier/crates/poscan)
+    Checking numen-poscan-verifier v0.1.0 (./verifier)
+    Finished `release` profile [optimized] target(s) in 2.97s
+   Compiling hex v0.4.3
+   Compiling uint v0.10.2
+   Compiling primitive-types v0.13.1
+   Compiling poscan v0.1.0 (./verifier/crates/poscan)
+    Finished `release` profile [optimized] target(s) in 3.60s
+     Running tests/golden.rs (verifier/target/release/build/poscan/59dd08568bc50cd0/out/golden-59dd08568bc50cd0)
+
+running 3 tests
+test regenerate ... ignored
+test work_is_reproducible ... ok
+test work_golden_vectors ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+   Compiling numen-poscan-verifier v0.1.0 (./verifier)
+    Finished `release` profile [optimized] target(s) in 1.93s
+ok  	github.com/numen-network/numen-pool/engine/numen	1.133s
+ok  	github.com/numen-network/numen-pool/stratum	0.031s
+ok  	github.com/numen-network/numen-pool/pool	0.911s
+ok  	github.com/numen-network/numen-pool/storage	0.015s
+ok  	github.com/numen-network/numen-pool/api	2.012s
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	0.004s
+ok  	github.com/numen-network/numen-pool/cmd/numen-payout-signer	0.222s
+Built pool, canonical verifier and separate payout signer
+ok  	github.com/numen-network/numen-pool/api	2.026s	coverage: 63.4% of statements
+ok  	github.com/numen-network/numen-pool/bans	0.006s	coverage: 69.8% of statements
+ok  	github.com/numen-network/numen-pool/cmd/numen-payout-signer	0.306s	coverage: 2.6% of statements
+	github.com/numen-network/numen-pool/cmd/numen-pool		coverage: 0.0% of statements
+	github.com/numen-network/numen-pool/config		coverage: 0.0% of statements
+	github.com/numen-network/numen-pool/daemons		coverage: 0.0% of statements
+?   	github.com/numen-network/numen-pool/engine	[no test files]
+ok  	github.com/numen-network/numen-pool/engine/numen	1.124s	coverage: 62.5% of statements
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	0.006s	coverage: 61.1% of statements
+ok  	github.com/numen-network/numen-pool/pool	0.890s	coverage: 79.1% of statements
+ok  	github.com/numen-network/numen-pool/storage	0.013s	coverage: 81.1% of statements
+ok  	github.com/numen-network/numen-pool/stratum	0.028s	coverage: 68.3% of statements
+	github.com/numen-network/numen-pool/types		coverage: 0.0% of statements
+	github.com/numen-network/numen-pool/utils		coverage: 0.0% of statements
+ok  	github.com/numen-network/numen-pool/vardiff	0.003s	coverage: 0.0% of statements
+ok  	github.com/numen-network/numen-pool/api	26.767s
+ok  	github.com/numen-network/numen-pool/bans	1.023s
+ok  	github.com/numen-network/numen-pool/cmd/numen-payout-signer	2.587s
+?   	github.com/numen-network/numen-pool/cmd/numen-pool	[no test files]
+?   	github.com/numen-network/numen-pool/config	[no test files]
+?   	github.com/numen-network/numen-pool/daemons	[no test files]
+?   	github.com/numen-network/numen-pool/engine	[no test files]
+ok  	github.com/numen-network/numen-pool/engine/numen	2.286s
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	1.022s
+ok  	github.com/numen-network/numen-pool/pool	12.387s
+ok  	github.com/numen-network/numen-pool/storage	1.027s
+ok  	github.com/numen-network/numen-pool/stratum	1.043s
+?   	github.com/numen-network/numen-pool/types	[no test files]
+?   	github.com/numen-network/numen-pool/utils	[no test files]
+ok  	github.com/numen-network/numen-pool/vardiff	1.009s
+ok  	github.com/numen-network/numen-pool/storage	0.054s
+ok  	github.com/numen-network/numen-pool/stratum	0.158s
+ok  	github.com/numen-network/numen-pool/engine/numen	5.625s
+ok  	github.com/numen-network/numen-pool/api	9.879s
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	0.006s
+PASS — Numen Pool v0.9.0-rc.1
+github.com/numen-network/numen-pool/engine/numen

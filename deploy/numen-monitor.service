@@ -1,0 +1,15 @@
+[Unit]
+Description=Numen Pool operator alerts and metrics
+After=network-online.target numen-pool.service
+[Service]
+DynamicUser=yes
+LoadCredential=monitor.json:/etc/numen-pool/monitor.json
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/numen-monitor.py %d/monitor.json
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+Restart=on-failure
+RestartSec=10
+[Install]
+WantedBy=multi-user.target

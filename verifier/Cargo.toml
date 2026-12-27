@@ -1,0 +1,35 @@
+[workspace]
+members = ["crates/poscan", "crates/obj-asteroid", "crates/spectral3d"]
+resolver = "2"
+
+[workspace.package]
+license = "MIT"
+authors = ["numen-network"]
+homepage = "https://numen-network.org"
+repository = "https://github.com/numen-network/numen"
+edition = "2024"
+
+[workspace.dependencies]
+codec = { version = "=3.7.4", default-features = false, package = "parity-scale-codec" }
+primitive-types = { version = "=0.13.1", default-features = false, features = ["codec"] }
+sha2 = { version = "=0.11.0", default-features = false }
+libm = "=0.2.16"
+rand_pcg = { version = "=0.10.2", default-features = false }
+rand_core = { version = "=0.10.1", default-features = false }
+obj-asteroid = { path = "crates/obj-asteroid", default-features = false }
+spectral3d = { path = "crates/spectral3d" }
+
+[package]
+name = "numen-poscan-verifier"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+poscan = { path = "crates/poscan" }
+primitive-types.workspace = true
+hex = "=0.4.3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

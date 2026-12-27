@@ -1,0 +1,2 @@
+# Beta 7 branding
+Set POOL_NAME and optional POOL_LOGO in .env (JSON-quoted strings). Logo must be PNG, up to 1024x1024 and 2 MiB. Blank uses embedded SVG. Run bash scripts/configure.sh and restart. First upgrade requires rebuilding binaries with scripts/build-numen.sh. Local logo copied to ignored branding/logo.png. GET /api/branding returns name and public logo URL. Dashboard title, header, footer and favicon follow branding. Invalid PNG falls back to default. Go tests require dependencies; not run successfully in offline environment.

@@ -1,0 +1,21 @@
+[Unit]
+Description=Numen mining pool
+After=network-online.target redis-server.service
+Wants=network-online.target
+[Service]
+Type=simple
+User=numen-pool
+Group=numen-pool
+WorkingDirectory=/opt/numen-pool
+ExecStart=/opt/numen-pool/bin/numen-pool -c /etc/numen-pool/config.numen.json
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/numen-pool
+LimitNOFILE=16384
+[Install]
+WantedBy=multi-user.target

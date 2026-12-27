@@ -1,0 +1,8 @@
+{
+ "api":"http://127.0.0.1:20000",
+ "interval":30,"after":3,"port":9216,
+ "expectMiners":false,
+ "watch":[],
+ "telegram":null,
+ "email":null
+}

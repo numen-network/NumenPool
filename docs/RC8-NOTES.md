@@ -1,0 +1,17 @@
+# RC8 — accounting load and operational validation
+
+RC7 remains the base. RC8 adds an opt-in continuous end-to-end test using the actual canonical verifier, actual Stratum, durable journal and a dedicated real Redis process. Chain RPC is simulated and payouts are disabled. Each round reconnects every client, rotates the simulated head, submits unique valid shares and one duplicate per client, checks exact Redis accepted/rejected counts and credited difficulty, and checks the durable journal count at the end. Heap and goroutine snapshots are observations, not proof of leak freedom. No production database or wallet is used. Redis persistence is disabled for this isolated test; crash durability is not tested.
+
+Run all tests: `ulimit -n 65535; bash test-all.sh`. Higher share pressure after build: `NUMEN_ACCOUNTING_WORKERS=32 NUMEN_ACCOUNTING_SHARES=32 NUMEN_ACCOUNTING_ROUNDS=10 bash scripts/accounting-load.sh`. 24h: `NUMEN_ACCOUNTING_SECONDS=86400 bash scripts/accounting-load.sh soak`. 72h: `NUMEN_ACCOUNTING_SECONDS=259200 bash scripts/accounting-load.sh soak`. The same pool process runs throughout; miners reconnect every round. Monitor disk space (journal and Redis grow), CPU, memory and test log; stop with Ctrl+C if resources become constrained. No kernel settings are modified. A timed soak finishes only after its current round and journal reconciliation.
+
+## Real miner acceptance (manual, not simulated)
+
+Use a staging pool, payments disabled, separate journal/Redis, low share difficulty, valid test reward address. Test official CPU, CUDA, HIP and Web Miner separately, then together. For each record exact miner version, endpoint/TLS, device, accepted/rejected/stale counts, reconnect after a controlled network interruption, and reconcile journal and Redis. Confirm the web gateway supports the chosen pool endpoint; do not disable browser TLS security. A miner without appropriate hardware remains NOT TESTED. Repeat with a node interruption and a fresh task; check no duplicate credit and no ban for unavailable work. Do not intentionally disrupt public infrastructure.
+
+## Mainnet payment acceptance (manual authorization required)
+
+Use a separate low-value wallet, verified genesis, supported runtime, isolated signer, explicit caps, and one controlled recipient. Keep payouts disabled until a real pool candidate has been finalized and reward evidence reconciled. Check runtimeStatus and payoutCallReady, reserve and fee limits. Back up journal and payout ledger before enabling. Never share seed or signer secrets. After an explicitly authorized small payout, wait for finality and compare the pool receipt, canonical extrinsic and exact transfer events. `python3 scripts/check-finalized-payment.py --api http://127.0.0.1:20000/api/payments --rpc http://127.0.0.1:9933 --address ADDRESS --hash HASH --amount-atomic AMOUNT` checks inclusion and receipt amount only; it does not independently decode events. Verify ExtrinsicSuccess and transfer recipients/amounts using chain metadata and explorer before marking PASS. Reconcile pending state before retrying any payment. No automated broadcast is added.
+
+## Limitations
+
+Reconnect churn is tested; no production reconnect algorithm change is claimed. Miner hardware compatibility, real mainnet block/reward/payment, long soak and full Go execution are not yet verified. This is a development candidate, not production certification.

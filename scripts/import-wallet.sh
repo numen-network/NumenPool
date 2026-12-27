@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+mkdir -p secrets
+chmod 700 secrets
+address=$(python3 -c 'import json; print(json.load(open("config.numen.json"))["poolAddress"]["address"])')
+./bin/numen-payout-signer import --key "$PWD/secrets/wallet.enc" --address "$address" --algorithm "${1:-ed25519}" --format "${2:-raw}"

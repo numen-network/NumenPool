@@ -1,0 +1,207 @@
+RC6 | Linux amd64 | Local verification only
+Additional run: NUMEN_LOAD=1 go test -count=1 -json ./... | 87 top-level Go tests passed
+systemd-analyze verify: signer, pool, backup service/timer, monitor passed (static only)
+go version go1.24.1 linux/amd64
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+all modules verified
+    Finished `release` profile [optimized] target(s) in 0.04s
+     Running unittests src/main.rs (verifier/target/release/build/numen-poscan-verifier/d54d959066b912a7/out/numen_poscan_verifier-d54d959066b912a7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (verifier/target/release/build/obj-asteroid/5a3d4573b6dbfc15/out/obj_asteroid-5a3d4573b6dbfc15)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (verifier/target/release/build/poscan/4726be91bd8d194a/out/poscan-4726be91bd8d194a)
+
+running 11 tests
+test tests::verify_seal_rejects_malformed_bytes ... ok
+test tests::wire_mesh_roundtrips ... ok
+test tests::mesh_is_reproducible ... ok
+test tests::verify_seal_rejects_trailing_bytes ... ok
+test tests::verify_seal_rejects_insufficient_difficulty ... ok
+test tests::distinct_nonces_diverge ... ok
+test tests::verify_seal_accepts_valid_seal ... ok
+test tests::verify_seal_rejects_tampered_nonce ... ok
+test tests::verify_seal_rejects_wrong_pre_hash ... ok
+test tests::verify_seal_rejects_tampered_work ... ok
+test tests::work_is_reproducible ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/golden.rs (verifier/target/release/build/poscan/247abf0339cfc73f/out/golden-247abf0339cfc73f)
+
+running 3 tests
+test regenerate ... ignored
+test work_is_reproducible ... ok
+test work_golden_vectors ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (verifier/target/release/build/spectral3d/5e37d3400673af34/out/spectral3d-5e37d3400673af34)
+
+running 42 tests
+test e2e::degenerate_mesh_is_rejected ... ok
+test e2e::invalid_quant_scale_is_rejected ... ok
+test e2e::golden_registration_hash ... ok
+test e2e::scan_then_sketch_matches_register ... ok
+test e2e::near_regular_corner_collides_without_a_gate ... ok
+test e2e::distinct_shapes_share_no_hashes ... ok
+test e2e::rigid_scale_reorder_keep_registered_identity ... ok
+test e2e::noise_keeps_registered_identity ... ok
+test e2e::stretch_changes_identity ... ok
+test features::tests::sphere_features_match_analytic ... ok
+test features::tests::unsold_identity ... ok
+test mesh::tests::box_inertia_ratios ... ok
+test mesh::tests::box_volume_and_centroid ... ok
+test mesh::tests::closed_box_passes_check ... ok
+test mesh::tests::consistent_multipart_solid_is_accepted ... ok
+test mesh::tests::cube_is_isotropic ... ok
+test mesh::tests::degenerate_shell_is_rejected ... ok
+test mesh::tests::eigvals_are_descending ... ok
+test mesh::tests::eigvals_known_matrix ... ok
+test mesh::tests::flipped_shell_is_rejected ... ok
+test mesh::tests::inconsistent_winding_is_rejected ... ok
+test mesh::tests::inverted_orientation_same_result ... ok
+test mesh::tests::large_translation_keeps_volume_and_eigvals ... ok
+test mesh::tests::open_mesh_is_rejected ... ok
+test mesh::tests::out_of_range_index_is_rejected ... ok
+test quant::tests::drift_past_half_bucket_changes_id ... ok
+test quant::tests::far_features_differ ... ok
+test quant::tests::offsets_are_sub_bucket ... ok
+test quant::tests::protocol_string_separates_hash_universes ... ok
+test quant::tests::sketch_is_deterministic ... ok
+test quant::tests::straddle_within_half_bucket_recovers_id ... ok
+test sample::tests::subdivision_count_is_k_squared ... ok
+test sample::tests::weights_sum_to_area ... ok
+test testutil::tests::sphere_is_closed_and_outward ... ok
+test features::tests::stretch_changes_eig_ratio ... ok
+test e2e::well_conditioned_shapes_are_accepted ... ok
+test features::tests::invariance_rigid_scale_reorder ... ok
+test e2e::weak_shapes_are_rejected ... ok
+test e2e::tamper_1pct_keeps_registered_identity ... ok
+test e2e::remesh_keeps_registered_identity ... ok
+test e2e::noise_1pct_degrades_gracefully ... ok
+test e2e::random_rigid_poses_keep_registered_identity ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+   Doc-tests obj_asteroid
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests poscan
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests spectral3d
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `release` profile [optimized] target(s) in 0.06s
+    Finished `release` profile [optimized] target(s) in 0.07s
+     Running tests/golden.rs (verifier/target/release/build/poscan/59dd08568bc50cd0/out/golden-59dd08568bc50cd0)
+
+running 3 tests
+test regenerate ... ignored
+test work_is_reproducible ... ok
+test work_golden_vectors ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+    Finished `release` profile [optimized] target(s) in 0.02s
+ok  	github.com/numen-network/numen-pool/engine/numen	1.144s
+ok  	github.com/numen-network/numen-pool/stratum	(cached)
+ok  	github.com/numen-network/numen-pool/pool	0.947s
+ok  	github.com/numen-network/numen-pool/storage	(cached)
+ok  	github.com/numen-network/numen-pool/api	2.567s
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	(cached)
+ok  	github.com/numen-network/numen-pool/cmd/numen-payout-signer	(cached)
+Built pool, canonical verifier and separate payout signer
+ok  	github.com/numen-network/numen-pool/api	2.293s	coverage: 64.2% of statements
+ok  	github.com/numen-network/numen-pool/bans	0.011s	coverage: 69.8% of statements
+ok  	github.com/numen-network/numen-pool/cmd/numen-payout-signer	0.241s	coverage: 14.1% of statements
+	github.com/numen-network/numen-pool/cmd/numen-pool		coverage: 0.0% of statements
+	github.com/numen-network/numen-pool/config		coverage: 0.0% of statements
+	github.com/numen-network/numen-pool/daemons		coverage: 0.0% of statements
+?   	github.com/numen-network/numen-pool/engine	[no test files]
+ok  	github.com/numen-network/numen-pool/engine/numen	1.118s	coverage: 62.2% of statements
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	0.005s	coverage: 61.1% of statements
+ok  	github.com/numen-network/numen-pool/pool	0.903s	coverage: 79.1% of statements
+ok  	github.com/numen-network/numen-pool/storage	0.014s	coverage: 81.0% of statements
+ok  	github.com/numen-network/numen-pool/stratum	1.033s	coverage: 71.4% of statements
+	github.com/numen-network/numen-pool/types		coverage: 0.0% of statements
+	github.com/numen-network/numen-pool/utils		coverage: 0.0% of statements
+ok  	github.com/numen-network/numen-pool/vardiff	0.003s	coverage: 0.0% of statements
+ok  	github.com/numen-network/numen-pool/api	28.814s
+ok  	github.com/numen-network/numen-pool/bans	1.018s
+ok  	github.com/numen-network/numen-pool/cmd/numen-payout-signer	2.673s
+?   	github.com/numen-network/numen-pool/cmd/numen-pool	[no test files]
+?   	github.com/numen-network/numen-pool/config	[no test files]
+?   	github.com/numen-network/numen-pool/daemons	[no test files]
+?   	github.com/numen-network/numen-pool/engine	[no test files]
+ok  	github.com/numen-network/numen-pool/engine/numen	2.332s
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	1.037s
+ok  	github.com/numen-network/numen-pool/pool	12.117s
+ok  	github.com/numen-network/numen-pool/storage	1.054s
+ok  	github.com/numen-network/numen-pool/stratum	2.073s
+?   	github.com/numen-network/numen-pool/types	[no test files]
+?   	github.com/numen-network/numen-pool/utils	[no test files]
+ok  	github.com/numen-network/numen-pool/vardiff	1.015s
+ok  	github.com/numen-network/numen-pool/storage	0.060s
+ok  	github.com/numen-network/numen-pool/stratum	5.150s
+ok  	github.com/numen-network/numen-pool/engine/numen	5.679s
+ok  	github.com/numen-network/numen-pool/api	11.218s
+ok  	github.com/numen-network/numen-pool/internal/numenpayout	0.007s
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+test_roundtrip (__main__.TestBackup.test_roundtrip) ... Staged only. Stop pool and Redis before manual restore; reconcile pending payments against chain before restart.
+ok
+test_snapshot (__main__.TestBackup.test_snapshot) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.134s
+
+OK
+test_redis_archive (__main__.RedisSnapshot.test_redis_archive) ... sending REPLCONF capa eof
+sending REPLCONF rdb-only 1
+SYNC sent to master, writing bytes of bulk transfer until EOF marker to '<temporary-directory>/online.rdb'
+Transfer finished with success after 192 bytes
+Staged only. Stop pool and Redis before manual restore; reconcile pending payments against chain before restart.
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 5.233s
+
+OK
+=== RUN   TestLocalLoad
+=== RUN   TestLocalLoad/100
+    load_test.go:143: sessions=100 handshake=34.878788ms notify=283.954µs
+=== RUN   TestLocalLoad/500
+    load_test.go:143: sessions=500 handshake=33.571569ms notify=1.860689ms
+=== RUN   TestLocalLoad/1000
+    load_test.go:143: sessions=1000 handshake=39.800571ms notify=3.305431ms
+=== RUN   TestLocalLoad/5000
+    load_test.go:143: sessions=5000 handshake=171.590644ms notify=11.331768ms
+--- PASS: TestLocalLoad (0.38s)
+    --- PASS: TestLocalLoad/100 (0.05s)
+    --- PASS: TestLocalLoad/500 (0.05s)
+    --- PASS: TestLocalLoad/1000 (0.06s)
+    --- PASS: TestLocalLoad/5000 (0.23s)
+PASS
+ok  	github.com/numen-network/numen-pool/stratum	0.397s
+PASS — Numen Pool v0.9.0-rc.6

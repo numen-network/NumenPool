@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="dark" name="color-scheme"/>
+<title>Numen Pool — Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="/dashboard/numen-logo.svg"/>
+<link href="/dashboard/style.css" rel="stylesheet"/>
+<script defer="" src="/dashboard/app.js"></script>
+</head>
+<body class="public-body">
+<header class="topbar">
+<div class="nav-wrap">
+<a aria-label="Numen Pool" class="brand" href="#overview"><img alt="" class="brand-mark" height="40" src="/dashboard/numen-logo.svg" width="40"/><span>Numen Pool<small>v1.0.0</small></span></a>
+<nav aria-label="Dashboard sections" class="dashboard-nav"><a href="#overview">Overview</a><a href="#connect">Connect</a><a href="#miners">Miners</a><a href="#blocks">Blocks</a><a href="#payouts">Payments</a></nav><div class="top-actions"><button class="button subtle" data-i18n="theme" id="theme-toggle" type="button">Theme</button><span class="status pending" id="api-status" role="status"><span class="dot"></span><span id="api-status-text">Connecting</span></span></div>
+</div>
+</header>
+<main>
+<section aria-labelledby="overview-heading" id="overview">
+<div class="section-heading hero">
+<div><h1 id="overview-heading">Pool overview</h1><p>Proof of Scan · NUMN</p></div>
+<div class="refresh"><span aria-live="off" id="updated">—</span><button class="button subtle" data-i18n="refresh" id="refresh" type="button">Refresh</button></div>
+</div>
+<div class="notice warning hidden" id="api-warning" role="alert"></div>
+<div class="panel overview-card"><div class="metrics">
+<article class="metric primary"><div class="label" data-i18n="poolRate">Pool hashrate</div><div class="metric-value" id="pool-rate">—</div><div class="metric-foot"><span class="tiny-dot"></span><span data-i18n="avg5">5-minute average</span></div></article>
+<article class="metric"><div class="label" data-i18n="activeMiners">Active miners</div><div class="metric-value" id="active-miners">—</div><div class="metric-foot"><span data-i18n="registered">Registered:</span> <strong id="registered-miners">—</strong></div></article>
+<article class="metric"><div class="label" data-i18n="activeWorkers">Active workers</div><div class="metric-value" id="active-workers">—</div><div class="metric-foot"><span data-i18n="connections">Connections:</span> <strong id="connections">—</strong></div></article>
+<article class="metric"><div class="label" data-i18n="networkRate">Network hashrate (est.)</div><div class="metric-value" id="network-rate">—</div><div class="metric-foot"><span data-i18n="networkShare">Pool network share:</span> <strong id="network-share">—</strong></div></article>
+</div>
+<div class="network-values"><div><span data-i18n="difficulty">Difficulty</span><b id="network-diff">—</b></div><div><span>Last block found</span><b id="overview-last-block">—</b></div><div><span>Last payment</span><b id="overview-last-payment">—</b></div><div><span data-i18n="blockTime">Avg. block time</span><b id="block-time">—</b></div></div><div class="network-meta" hidden=""><span id="network-updated"></span><span id="network-status"><span class="dot"></span><span id="network-status-text"></span></span></div></div>
+<div class="workspace"><div class="workspace-main"><article class="panel chart-panel">
+<div class="panel-heading">
+<div><h2 data-i18n="history">Hashrate history</h2><p data-i18n="chartDetail" id="chart-subtitle">Calculated from accepted shares</p></div>
+<div aria-label="Hashrate time window" class="segments" id="history-window" role="group"><button aria-pressed="true" class="selected" data-window="1h" type="button">1h</button><button aria-pressed="false" data-window="6h" type="button">6h</button><button aria-pressed="false" data-window="24h" type="button">24h</button><button aria-pressed="false" data-window="7d" type="button">7d</button><button aria-pressed="false" data-window="30d" type="button">30d</button><button aria-pressed="false" data-window="90d" type="button">90d</button></div>
+</div>
+<div class="chart-summary"><strong id="chart-average">—</strong><span data-i18n="periodAvg">Period average</span><div class="chart-peak"><span data-i18n="peak">Peak</span> <b id="chart-peak">—</b></div></div>
+<div class="discovery-notice" hidden="" id="block-discovery" role="status"></div><div class="chart-wrap"><canvas aria-label="Hashrate history" id="chart" role="img"></canvas><div class="chart-placeholder" data-i18n="loading" id="chart-placeholder" role="status">Loading…</div><div class="tooltip hidden" id="chart-tooltip" role="status"></div></div>
+<div class="chart-foot"><span class="line-key"></span><span data-i18n="acceptedWork">Accepted work</span><span class="quiet">◆ Pool block</span><span class="quiet" id="history-live">Connecting</span><span id="chart-interval">—</span></div>
+<article class="history-averages"><div class="rate-values" id="rate-values"><div><span>1m</span><b id="rate-1min">—</b></div><div><span>5m</span><b id="rate-5min">—</b></div><div><span>10m</span><b id="rate-10min">—</b></div><div><span>30m</span><b id="rate-30min">—</b></div><div><span>1h</span><b id="rate-1h">—</b></div><div><span>6h</span><b id="rate-6h">—</b></div><div><span>24h</span><b id="rate-1d">—</b></div></div></article>
+</article><section aria-labelledby="miners-heading" id="miners">
+<div class="section-heading"><h2 id="miners-heading">Connected miners</h2></div>
+<div class="panel miner-panel">
+  <div class="miner-toolbar">
+    <div class="segments miner-modes" id="miner-modes" role="group" aria-label="Mining mode">
+      <button type="button" data-mode="pool" class="selected" aria-pressed="true">POOL <span id="pool-count">—</span></button>
+      <button type="button" data-mode="solo" aria-pressed="false">SOLO <span id="solo-count">—</span></button>
+    </div>
+    <input id="miner-search" type="search" aria-label="Filter by wallet address" placeholder="Search wallet" maxlength="128" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="miner-list-summary">
+    <span><strong id="miner-mode-rate">—</strong> <span class="quiet">· 5 min hashrate</span></span>
+    <label>Sort <select id="miner-sort" aria-label="Sort miners">
+      <option value="hashrate:desc">Hashrate ↓</option><option value="hashrate:asc">Hashrate ↑</option>
+      <option value="connected:desc">Longest connected</option><option value="connected:asc">Newest connected</option>
+      <option value="reward:desc">Earned ↓</option><option value="reward:asc">Earned ↑</option>
+    </select></label>
+  </div>
+  <div class="table-wrap miner-table-wrap"><table class="connected-table" aria-label="Connected miners in selected mode">
+    <thead><tr><th scope="col">Miner</th><th scope="col">Hashrate</th><th scope="col" title="Share of total five-minute hashrate in this mode">Share</th><th scope="col">Connected</th><th scope="col">Earned <small>NUMN</small></th></tr></thead>
+    <tbody id="connected-miner-rows"><tr><td colspan="5" class="miner-empty quiet">Loading…</td></tr></tbody>
+  </table></div>
+  <div class="miner-pagination">
+    <label>Rows <select id="miner-limit" aria-label="Rows per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
+    <span id="miner-page-info" role="status" aria-live="polite">—</span>
+    <div class="miner-page-buttons"><button type="button" class="button subtle" id="miner-prev" aria-label="Previous page" disabled>‹</button><span id="miner-page-number">1 / 1</span><button type="button" class="button subtle" id="miner-next" aria-label="Next page" disabled>›</button></div>
+  </div>
+  <p class="quiet miner-reward-note">Earned = finalized reward allocations in this mode, not transfers.</p>
+  <p id="miner-list-error" class="quiet hidden" role="status"></p>
+</div></section></div><aside class="workspace-side"><section aria-labelledby="connect-heading" id="connect"><div class="section-heading"><h2 id="connect-heading">Connect to the pool</h2><button class="button subtle" data-legal="guide">Connection guide</button></div><article class="panel connect-panel"><div id="ports"><p class="quiet">Loading…</p></div><div class="connection-facts"><span>POOL minimum payout <b id="account-minimum">—</b></span><span>POOL payment cycle <b id="payment-interval">—</b></span><span title="Requires finalized block evidence and available payout wallet">SOLO payout <b>10 min after found</b></span><span>Automatic payments <b id="account-payments">—</b></span></div></article></section><article class="panel shares-panel">
+<div class="panel-heading"><div><h2 data-i18n="shareQuality">Share quality</h2><p data-i18n="shareResults">Share submission results</p></div><div aria-label="Share statistics window" class="segments" id="share-window" role="group"><button aria-pressed="true" class="selected" data-shares="recent" type="button">10m</button><button aria-pressed="false" data-i18n="total" data-shares="all" type="button">All time</button></div></div>
+<div class="share-score"><span id="share-percent">—</span><span class="label" data-i18n="acceptance">Acceptance rate</span></div>
+<progress aria-label="Share acceptance rate" id="share-progress" max="100" value="0"></progress>
+<div class="share-lines">
+<div><span><i class="indicator good"></i><span data-i18n="accepted">Accepted</span></span><b id="accepted">—</b></div>
+<div><span><i class="indicator bad"></i><span data-i18n="invalid">Invalid</span></span><b id="rejected">—</b></div>
+<div><span><i class="indicator warm"></i><span data-i18n="stale">Stale</span></span><b id="stale">—</b></div>
+</div>
+<div class="share-total"><span data-i18n="rejection">Total rejection rate</span><strong id="reject-percent">—</strong></div>
+<p class="quiet" data-i18n="recentNote" id="share-note">Last 10 min · outcomes recorded since v0.3.0</p>
+</article><section id="accounting"><div class="section-heading"><h2>Pool rewards</h2><span class="status pending" id="account-status"><span class="dot"></span><span id="account-status-text">—</span></span></div><article class="panel reward-panel"><div class="reward-metrics"><div><span>Total rewards</span><b id="account-reward">—</b></div><div><span>Pending payouts</span><b id="account-pending-total">—</b></div><div><span>Total paid</span><b id="account-paid">—</b></div></div><p class="notice warning hidden" id="account-warning"></p></article></section></aside></div></section><div class="activity-grid"><section aria-labelledby="blocks-heading" id="blocks">
+<div class="section-heading"><div><h2 id="blocks-heading">Recent blocks</h2></div><span class="status pending" id="blocks-status"><span class="dot"></span><span id="blocks-status-text">—</span></span></div>
+<div class="panel blocks-panel">
+<div class="activity-summary"><span>Confirmed blocks <b id="block-finalized">—</b></span><span>Last block found <b id="block-last">—</b></span></div>
+<div class="notice warning hidden" id="block-warning" role="alert"></div>
+<div class="table-wrap"><table class="block-table"><thead><tr><th data-i18n="blockHeight">Height</th><th>Type</th><th>Status</th><th data-i18n="blockReward">Reward</th><th data-i18n="blockFoundAt">Found</th></tr></thead><tbody id="block-rows"><tr><td class="quiet" colspan="5" data-i18n="loading">Loading…</td></tr></tbody></table></div>
+</div>
+</section><section id="payouts"><div class="section-heading"><h2>Recent payments</h2><span class="status" id="payout-list-status">Finalized only</span></div><article class="panel"><div class="activity-summary"><span>Last payment <b id="last-payment">—</b></span><span>Amount <b id="last-payment-amount">—</b></span></div><div class="table-wrap"><table><thead><tr><th>Miner</th><th>Amount</th><th>Paid</th><th>Transaction</th><th>Status</th></tr></thead><tbody id="payout-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div><div class="pagination"><button class="button subtle" disabled="" id="payout-prev">Previous</button><span id="payout-page">—</span><button class="button subtle" disabled="" id="payout-next">Next</button></div></article></section></div>
+
+
+<footer class="site-footer"><div class="footer-brand"><strong>Numen Pool</strong><span class="quiet">v1.0.0 · Proof of Scan</span></div><div class="footer-links"><button data-legal="notice">Legal notice</button><button data-legal="privacy">Privacy policy</button><button data-legal="mining">Mining policy</button><button data-legal="disclaimer">Disclaimer</button><a href="https://github.com/numen-network" rel="noopener">GitHub ↗</a></div></footer>
+<dialog id="legal-dialog"><div class="panel-heading"><h2 id="legal-title"></h2><button class="button" id="legal-close">Close</button></div><div class="legal-copy" id="legal-body"></div></dialog>
+</main><div class="block-toast" hidden="" id="block-toast" role="status"></div>
+<noscript>JavaScript is required.</noscript>
+</body>
+</html>
