@@ -20,6 +20,7 @@ Numen Pool is an open-source mining pool for Numen Network (NUMN), supporting PO
 - Encrypted wallet storage.
 - Duplicate payment prevention.
 - Redis-backed storage.
+- Public Numen mining pool directory.
 - Real-time mining dashboard.
 - Administration panel with optional two-factor authentication.
 - Encrypted backups and systemd support.
@@ -170,6 +171,23 @@ Actual payments depend on blockchain finality, reward verification, signer avail
 
 POOL and SOLO balances are accounted for separately.
 
+## Pool directory
+
+The public home page (`http://127.0.0.1:20000/`) lists seven known Numen mining
+pools in compact responsive cards. Each shows its logo, mining mode, reward
+method, website and known public explorer account. The local pool is shown
+first and opens `/dashboard/`, with the same visual treatment as the other
+pools. Names and the optional local logo come from configuration.
+Pool commissions, minimum payouts and payment timing are intentionally not
+listed: miners should review each operator's terms directly. Numen Network
+does not officially endorse or recommend any pool. The three miner buttons
+open the official Web Miner and GitHub release pages. Edit
+`api/directory/index.html` and rebuild to update external pool details.
+See [POOL-DIRECTORY-UPGRADE.md](POOL-DIRECTORY-UPGRADE.md) for deployment.
+
+The JSON API index remains at `/api` and `/api/`; other existing JSON
+endpoints and the separate admin interface are unchanged.
+
 ## Dashboard
 
 The public dashboard provides real-time mining statistics.
@@ -229,13 +247,14 @@ Run the complete test suite:
 bash test-all.sh
 ```
 
-Preview the dashboard using synthetic mining data:
+Preview the directory and dashboard using synthetic mining data:
 
 ```bash
 python3 scripts/preview-ui.py
 ```
 
 ```text
+http://127.0.0.1:20800/
 http://127.0.0.1:20800/dashboard/
 ```
 

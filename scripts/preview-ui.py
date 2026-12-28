@@ -8,6 +8,16 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
 ASSETS = Path(__file__).resolve().parent.parent / "api/dashboard"
+DIRECTORY = ASSETS.parent / "directory"
+DIRECTORY_ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/directory/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/directory/app.js": ("app.js", "text/javascript; charset=utf-8"),
+}
+DIRECTORY_ASSETS.update({
+    "/directory/logos/" + name: ("logos/" + name, "image/webp" if name.endswith(".webp") else "image/svg+xml")
+    for name in ("nitopool.webp", "ninjaraider.webp", "axehub.webp", "rplant.webp", "diffpool.svg", "pouncepool.svg")
+})
 WALLET = "nuDemoMiner…12345"
 HASH = "0x" + "ab" * 32
 START = time.time()
@@ -59,7 +69,20 @@ class Preview(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path;now=int(time.time())
         stats={"accepted":158,"rejected":0,"stale":0,"unavailable":0,"acceptanceRatePercent":100,"rejectionRatePercent":0}
-        if path=="/api/live/events":
+        if path in DIRECTORY_ASSETS:
+            name, kind = DIRECTORY_ASSETS[path]
+            data = (DIRECTORY / name).read_bytes()
+            if name == "index.html":
+                for marker, value in {
+                    b"<!--LOCAL_POOL_NAME-->": b"3DPool",
+                    b"<!--LOCAL_POOL_LOGO-->": b'<span class="local-mark">3D</span>',
+                    b"<!--LOCAL_POOL_HOST-->": b"pool.numen-network.org",
+                    b"<!--LOCAL_ACCOUNT_START-->": b"",
+                    b"<!--LOCAL_ACCOUNT_END-->": b"",
+                }.items():
+                    data = data.replace(marker, value)
+            self.send(data, kind)
+        elif path=="/api/live/events":
             self.send_response(200);self.send_header("Content-Type","text/event-stream");self.end_headers()
             try:
                 while True:
@@ -80,7 +103,7 @@ class Preview(BaseHTTPRequestHandler):
             bucket={"1h":60,"6h":360,"24h":1440,"7d":10080,"30d":43200,"90d":129600}.get(parse_qs(urlsplit(self.path).query).get("window",["1h"])[0],60)
             self.send({"points":[{"time":now-(59-j)*bucket,"hashrate":max(10000,150000+52000*math.sin(j*.5)+28000*math.sin(j*2.2))} for j in range(60)],"hashrateUnit":"H/s","bucketSeconds":bucket,"updatedAt":now})
         elif path.endswith("/accounting"):self.send(A)
-        elif path=="/api/branding":self.send({"name":"FDPool — UI Preview","publicHost":"127.0.0.1","poolFeePercent":"1","soloFeePercent":"1","payoutIntervalSeconds":"600","operatorContact":"Synthetic preview data only"})
+        elif path=="/api/branding":self.send({"name":"3DPool — UI Preview","publicHost":"127.0.0.1","poolFeePercent":"1","soloFeePercent":"1","payoutIntervalSeconds":"600","operatorContact":"Synthetic preview data only"})
         elif path=="/api/config/ports":self.send(PORTS)
         elif path=="/api/blocks":
             phase=time.time()-START
@@ -90,9 +113,9 @@ class Preview(BaseHTTPRequestHandler):
         elif path=="/admin-api/auth/options":self.send({"otpRequired":False})
         elif path=="/admin-api/auth/session":self.send({"csrfToken":"preview-only"})
         elif path=="/admin-api/wallet-balance":self.send({"freeAtomic":"20000000000000000000","spendableAtomic":"20000000000000000000","externalDebtAtomic":"0","bufferAtomic":"6000000000000000000","surplusAtomic":"14000000000000000000","finalizedHeight":897883})
-        elif path=="/admin-api/settings":self.send({"version":"preview","pending":False,"inForce":True,"settings":{"branding":{"name":"FDPool Preview","host":"127.0.0.1"},"installation":I,"ports":PORTS,"connectionTimeout":120,"api":{}}})
+        elif path=="/admin-api/settings":self.send({"version":"preview","pending":False,"inForce":True,"settings":{"branding":{"name":"3DPool Preview","host":"127.0.0.1"},"installation":I,"ports":PORTS,"connectionTimeout":120,"api":{}}})
         else:
-            names={"/":"index.html","/dashboard/":"index.html","/dashboard":"index.html","/dashboard/style.css":"style.css","/dashboard/app.js":"app.js","/dashboard/numen-logo.svg":"numen-logo.svg","/admin/":"admin.html","/admin":"admin.html","/admin/app.js":"admin.js"}
+            names={"/dashboard/":"index.html","/dashboard":"index.html","/dashboard/style.css":"style.css","/dashboard/app.js":"app.js","/dashboard/numen-logo.svg":"numen-logo.svg","/admin/":"admin.html","/admin":"admin.html","/admin/app.js":"admin.js"}
             name=names.get(path)
             if not name:self.send({"message":"Not available in the visual preview"},status=404);return
             data=(ASSETS/name).read_bytes()
@@ -103,5 +126,5 @@ class Preview(BaseHTTPRequestHandler):
     def do_POST(self):self.send({"message":"Read-only design preview; no changes saved"},status=403)
     do_PUT=do_POST
 if __name__=="__main__":
-    print("Synthetic local-only preview: http://127.0.0.1:20800/dashboard/ and http://127.0.0.1:20800/admin")
+    print("Synthetic local-only preview: http://127.0.0.1:20800/ (directory), /dashboard/ and /admin")
     ThreadingHTTPServer(("127.0.0.1",20800),Preview).serve_forever()

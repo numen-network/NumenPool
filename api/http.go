@@ -30,7 +30,7 @@ func allowedOrigin(r *http.Request, allowed map[string]bool) bool {
 		allowed[origin.Scheme+"://"+strings.ToLower(origin.Host)]
 }
 
-// ServeHTTP preserves JSON APIs and exposes the embedded read-only dashboard.
+// ServeHTTP serves the pool directory, dashboard and existing JSON APIs.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -56,7 +56,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	if s.serveAdminPage(w, r) || s.serveDashboard(w, r) {
+	if s.serveDirectory(w, r) || s.serveAdminPage(w, r) || s.serveDashboard(w, r) {
 		return
 	}
 	if r.URL.Path == "/admin-api" || strings.HasPrefix(r.URL.Path, "/admin-api/") {

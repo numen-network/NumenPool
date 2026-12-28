@@ -9,7 +9,7 @@ import (
 
 func TestAPIOnlyRouting(t *testing.T) {
 	s := testServer(t)
-	for _, target := range []string{"/", "/api", "/api/", "/probe", "/api/probe"} {
+	for _, target := range []string{"/api", "/api/", "/probe", "/api/probe"} {
 		r := httptest.NewRequest("GET", target, nil)
 		r.Header.Set("Accept", "text/html")
 		w := httptest.NewRecorder()
