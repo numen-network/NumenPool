@@ -167,7 +167,11 @@ func (e *Engine) preparePayout(ctx context.Context, recipients []numenpayout.Rec
 	}
 	// Strict cap and nonce checked again on the latest best point before any
 	// transmission; a side transaction from this wallet always blocks new work.
-	return payoutIntent{Request: req, Extrinsic: raw, Hash: hashHex(signed), FeeAtomic: fee.String(), MetadataHash: hashHex(meta)}, nil
+	layout, err := metadataLayoutHash(meta)
+	if err != nil {
+		return empty, err
+	}
+	return payoutIntent{Request: req, Extrinsic: raw, Hash: hashHex(signed), FeeAtomic: fee.String(), MetadataHash: layout}, nil
 }
 func (e *Engine) submitPending(ctx context.Context, i payoutItem) error {
 	s := e.ledger

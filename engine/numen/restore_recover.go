@@ -170,7 +170,11 @@ func (e *Engine) recoverMissingPayouts(ctx context.Context, final chainPoint, no
 			if err != nil {
 				return err
 			}
-			intent := payoutIntent{Request: req, Extrinsic: x, Hash: hashHex(raw), FeeAtomic: fee.String(), MetadataHash: hashHex(meta)}
+			layout, err := metadataLayoutHash(meta)
+			if err != nil {
+				return err
+			}
+			intent := payoutIntent{Request: req, Extrinsic: x, Hash: hashHex(raw), FeeAtomic: fee.String(), MetadataHash: layout}
 			i, err := p.commitRecovered(s, intent)
 			if err != nil {
 				return err

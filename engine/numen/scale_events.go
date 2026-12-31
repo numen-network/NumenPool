@@ -149,19 +149,36 @@ func readFields(r *scaleReader) []field {
 	return out
 }
 func parseRegistry(metadata []byte) (registry, error) {
+	g, _, err := parseRegistrySize(metadata)
+	return g, err
+}
+
+// metadataLayoutHash commits to the metadata version and the complete type
+// registry, which define every call and event encoding. The rest of the
+// metadata contains storage defaults and constants evaluated at the queried
+// block (e.g. pallet-revive's EthBlockBuilderIR default embeds the current base
+// fee), so a hash of the whole blob changes while the runtime does not.
+func metadataLayoutHash(metadata []byte) (string, error) {
+	_, n, err := parseRegistrySize(metadata)
+	if err != nil {
+		return "", err
+	}
+	return hashHex(metadata[:n]), nil
+}
+func parseRegistrySize(metadata []byte) (registry, int, error) {
 	r := scale(metadata)
 	if !bytes.Equal(r.take(4), []byte("meta")) {
-		return nil, errors.New("metadata magic mismatch")
+		return nil, 0, errors.New("metadata magic mismatch")
 	}
 	if ver := r.u8(); ver != 14 && ver != 15 {
-		return nil, fmt.Errorf("unsupported metadata version %d", ver)
+		return nil, 0, fmt.Errorf("unsupported metadata version %d", ver)
 	}
 	out := registry{}
 	n := r.count(50000)
 	for i := 0; i < n && r.err == nil; i++ {
 		id := r.id()
 		if _, exists := out[id]; exists {
-			return nil, errors.New("duplicate portable type")
+			return nil, 0, errors.New("duplicate portable type")
 		}
 		t := portable{path: strings.Join(r.texts(), "::")}
 		params := r.count(1000)
@@ -207,9 +224,9 @@ func parseRegistry(metadata []byte) (registry, error) {
 		out[id] = t
 	}
 	if r.err != nil {
-		return nil, r.err
+		return nil, 0, r.err
 	}
-	return out, nil
+	return out, r.p, nil
 }
 
 func (g registry) get(r *scaleReader, id uint32) portable {
