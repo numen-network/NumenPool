@@ -26,7 +26,7 @@ A = {"rewardAtomic":"16000000000000000000","allocatedAtomic":"158400000000000000
      "unclassifiedFeeAtomic":"0","payoutActualFeeAtomic":"4319825290000000","payoutFeeKnownBatches":1,
      "payoutFeeMissingBatches":0,"accountedBlocks":1,"paidAtomic":"15840000000000000000",
      "outstandingAtomic":"0","pendingPaymentAtomic":"0","minimumPayoutAtomic":"1000000000000000000",
-     "runtimeStatus":"ready","runtimeSpecVersion":10300,"payoutSchemaStatus":"ready","payoutStatus":"ready",
+     "runtimeStatus":"ready","runtimeSpecVersion":10400,"payoutSchemaStatus":"ready","payoutStatus":"ready",
      "finalizedPayments":1,"autoPaymentEnabled":True,"status":"preview","mode":"mixed","feeBps":100,
      "sampleRewardAtomic":"16000000000000000000","payoutCallReady":True}
 I = {"rpc":"http://127.0.0.1:9944","wallet":"Demo wallet (not real)","journal":"/demo/shares.jsonl",

@@ -257,7 +257,7 @@ func TestSoloFinalizedRewardFinderAndLegacyRestart(t *testing.T) {
 	if err = writeEvidence(e.evidenceDirectory, "metadata-"+mh[2:]+".scale", meta); err != nil {
 		t.Fatal(err)
 	}
-	ev := rewardEvidence{Genesis: genesis, BlockHash: hash, Height: c.Height, ParentHash: head, CandidateID: id, RewardAddress: address, Runtime: runtimeIdentity{"numen-runtime", 10300, 1}, MetadataHash: mh, EventsScale: "0x" + hex.EncodeToString(eventsFixture(acct, "20000000000000000000"))}
+	ev := rewardEvidence{Genesis: genesis, BlockHash: hash, Height: c.Height, ParentHash: head, CandidateID: id, RewardAddress: address, Runtime: runtimeIdentity{"numen-runtime", 10400, 2}, MetadataHash: mh, EventsScale: "0x" + hex.EncodeToString(eventsFixture(acct, "20000000000000000000"))}
 	raw, _ := jsonBytes(ev)
 	if err = writeEvidence(e.evidenceDirectory, "block-"+hash[2:]+".json", raw); err != nil {
 		t.Fatal(err)
