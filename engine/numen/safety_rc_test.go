@@ -29,7 +29,7 @@ func TestRuntimeGate(t *testing.T) {
 	if !supportedRuntime(runtimeIdentity{"numen-runtime", 10400, 2}) {
 		t.Fatal("supported runtime")
 	}
-	for _, x := range []runtimeIdentity{{"other", 10400, 2}, {"numen-runtime", 10401, 2}, {"numen-runtime", 10400, 1}} {
+	for _, x := range []runtimeIdentity{{"other", 10400, 2}, {"numen-runtime", 10401, 2}, {"numen-runtime", 10400, 1}, {"numen-runtime", 10300, 1}} {
 		if supportedRuntime(x) {
 			t.Fatal(x)
 		}

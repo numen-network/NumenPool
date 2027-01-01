@@ -66,3 +66,42 @@ func sortRecipients(r []Recipient) {
 		}
 	}
 }
+
+func TestOnlyCurrentRuntimeIsSigned(t *testing.T) {
+	seed := bytes.Repeat([]byte{7}, 32)
+	key := ed25519.NewKeyFromSeed(seed)
+	to, _ := Address(bytes.Repeat([]byte{9}, 32))
+	ed, _ := Address(key.Public().(ed25519.PublicKey))
+	srKey, err := SrPublic(seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sr, _ := Address(srKey)
+	sign := map[string]func(Request) ([]byte, error){
+		ed: func(r Request) ([]byte, error) { return r.Sign(key) },
+		sr: func(r Request) ([]byte, error) { return r.SignSr(seed) },
+	}
+	for sender, f := range sign {
+		req := Request{Genesis: "0x" + strings.Repeat("11", 32), Sender: sender, SpecVersion: SpecVersion, TransactionVersion: TransactionVersion, BirthHash: "0x" + strings.Repeat("22", 32), BirthHeight: 100, Recipients: []Recipient{{to, "1"}}}
+		raw, err := f(req)
+		if err != nil || req.Verify(raw) != nil {
+			t.Fatal("current runtime refused", err)
+		}
+		for _, v := range []struct {
+			spec, tx   uint32
+			verifiable bool
+		}{{10300, 1, true}, {10300, 2, false}, {10400, 1, false}, {10401, 2, false}, {0, 0, false}} {
+			req.SpecVersion, req.TransactionVersion = v.spec, v.tx
+			if _, err = f(req); err == nil {
+				t.Fatalf("signed for %d/%d", v.spec, v.tx)
+			}
+			if _, err = req.Validate(); (err == nil) != v.verifiable {
+				t.Fatalf("verification of %d/%d: %v", v.spec, v.tx, err)
+			}
+			// The payload commits to the version, so a signature never carries over.
+			if req.Verify(raw) == nil {
+				t.Fatalf("current signature accepted for %d/%d", v.spec, v.tx)
+			}
+		}
+	}
+}

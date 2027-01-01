@@ -121,12 +121,23 @@ func (e *Engine) chainPoint(ctx context.Context, final bool) (chainPoint, error)
 	}
 	return out, nil
 }
+
+// metadataAt requires the runtime accepted for new payouts.
 func (e *Engine) metadataAt(ctx context.Context, hash string) (runtimeIdentity, []byte, error) {
+	return e.metadataFor(ctx, hash, supportedRuntime)
+}
+
+// historicalMetadataAt is for reading finalized state and verifying recorded
+// transactions, never for signing or broadcasting.
+func (e *Engine) historicalMetadataAt(ctx context.Context, hash string) (runtimeIdentity, []byte, error) {
+	return e.metadataFor(ctx, hash, verifiableRuntime)
+}
+func (e *Engine) metadataFor(ctx context.Context, hash string, accept func(runtimeIdentity) bool) (runtimeIdentity, []byte, error) {
 	var rt runtimeIdentity
 	if err := e.payoutRPC(ctx).call(ctx, "state_getRuntimeVersion", []any{hash}, &rt); err != nil {
 		return rt, nil, err
 	}
-	if !supportedRuntime(rt) {
+	if !accept(rt) {
 		return rt, nil, errors.New("unsupported payout runtime")
 	}
 	var raw string

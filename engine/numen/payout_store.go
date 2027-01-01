@@ -249,7 +249,7 @@ func (p *payoutLedger) verifyReceipt(i payoutItem) error {
 	if err = json.Unmarshal(raw, &r); err != nil {
 		return err
 	}
-	if r.ID != i.ID || r.Genesis != i.Intent.Request.Genesis || r.BlockHash != i.Progress.FinalizedHash || r.Height != i.Progress.FinalizedHeight || r.ExtrinsicHash != i.Intent.Hash || !supportedRuntime(r.Runtime) {
+	if r.ID != i.ID || r.Genesis != i.Intent.Request.Genesis || r.BlockHash != i.Progress.FinalizedHash || r.Height != i.Progress.FinalizedHeight || r.ExtrinsicHash != i.Intent.Hash || !executedBy(i.Intent.Request, r.Runtime) {
 		return errors.New("receipt identity mismatch")
 	}
 	m, err := strictHex(r.Metadata)
@@ -320,6 +320,9 @@ func atomicReplace(dir, name string, b []byte) error {
 func (p *payoutLedger) commit(s *rewardLedger, intent payoutIntent) (payoutItem, error) {
 	if intent.Mode == "" {
 		return payoutItem{}, attributionError("new payout intent must specify its mode")
+	}
+	if _, err := intent.Request.ValidateNew(); err != nil {
+		return payoutItem{}, err
 	}
 	if intent.Mode == "pool" {
 		cutoff := p.poolCutoff(time.Now())

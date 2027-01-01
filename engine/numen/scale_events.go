@@ -343,12 +343,12 @@ type depositEvidence struct {
 	index        int
 }
 
-// For the explicitly supported runtime, a unique positive finalization
+// For explicitly verifiable runtimes, a unique positive finalization
 // Balances.Deposit to the PoW author is used as subsidy evidence. The amount
 // is read from the event, not an emission schedule. Unknown runtimes remain
 // fail-closed: event layout alone cannot establish reward semantics.
 func decodeSubsidy(metadata, events, account []byte, runtime runtimeIdentity, _ uint64) (depositEvidence, error) {
-	if !supportedRuntime(runtime) {
+	if !verifiableRuntime(runtime) {
 		return depositEvidence{}, fmt.Errorf("unsupported runtime: name=%q spec=%d transaction=%d", runtime.SpecName, runtime.SpecVersion, runtime.TransactionVersion)
 	}
 	g, err := parseRegistry(metadata)

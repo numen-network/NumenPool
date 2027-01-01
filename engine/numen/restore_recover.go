@@ -120,7 +120,7 @@ func (e *Engine) recoverMissingPayouts(ctx context.Context, final chainPoint, no
 			if known {
 				continue
 			}
-			req, match, err := decodeRecoveredPayout(raw, numenpayout.Request{Genesis: "0x" + s.policy.Genesis, Sender: s.policy.RewardAddress, SpecVersion: numenpayout.SpecVersion, TransactionVersion: numenpayout.TransactionVersion}, height)
+			req, match, err := decodeRecoveredPayout(raw, numenpayout.Request{Genesis: "0x" + s.policy.Genesis, Sender: s.policy.RewardAddress}, height)
 			if err != nil {
 				return err
 			}
@@ -138,11 +138,14 @@ func (e *Engine) recoverMissingPayouts(ctx context.Context, final chainPoint, no
 			if err = e.rpc.call(ctx, "chain_getBlockHash", []any{req.BirthHeight}, &req.BirthHash); err != nil {
 				return err
 			}
-			if err = req.Verify(raw); err != nil {
+			// The extrinsic does not carry its runtime version. The parent state
+			// holds the runtime that executed this block.
+			rt, meta, err := e.historicalMetadataAt(ctx, b.Block.Header.ParentHash)
+			if err != nil {
 				return err
 			}
-			rt, meta, err := e.metadataAt(ctx, b.Block.Header.ParentHash)
-			if err != nil {
+			req.SpecVersion, req.TransactionVersion = rt.SpecVersion, rt.TransactionVersion
+			if err = req.Verify(raw); err != nil {
 				return err
 			}
 			if err = validatePayoutCall(meta, req); err != nil {
