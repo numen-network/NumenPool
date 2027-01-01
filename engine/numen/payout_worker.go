@@ -127,7 +127,7 @@ func (e *Engine) preparePayout(ctx context.Context, recipients []numenpayout.Rec
 		free = bestFree
 	}
 	req := numenpayout.Request{Genesis: "0x" + e.genesis, Sender: e.poolAddress, SpecVersion: rt.SpecVersion, TransactionVersion: rt.TransactionVersion, BirthHash: final.Hash, BirthHeight: final.Height, Nonce: nonce, Recipients: recipients}
-	total, err := req.Validate()
+	total, err := req.ValidateNew()
 	if err != nil {
 		return empty, err
 	}
@@ -182,6 +182,9 @@ func (e *Engine) submitPending(ctx context.Context, i payoutItem) error {
 	if i.Intent.Mode == "" {
 		return nil
 	} // pre-upgrade intents: receipt/expiry reconciliation only
+	if _, err := i.Intent.Request.ValidateNew(); err != nil {
+		return nil
+	} // signed for an earlier runtime: can no longer be included, only reconciled
 	s.mu.Lock()
 	_, modeErr := p.modeState(s)
 	s.mu.Unlock()
@@ -325,7 +328,7 @@ func (e *Engine) scanPayout(ctx context.Context, i payoutItem, final chainPoint)
 			}
 		}
 		if found >= 0 {
-			rt, meta, err := e.metadataAt(ctx, b.Block.Header.ParentHash)
+			rt, meta, err := e.historicalMetadataAt(ctx, b.Block.Header.ParentHash)
 			if err != nil {
 				return i, err
 			}
@@ -372,7 +375,7 @@ func (e *Engine) scanPayout(ctx context.Context, i payoutItem, final chainPoint)
 		}
 	}
 	if !backup && i.Progress.NextHeight == death && final.Height >= death {
-		_, meta, err := e.metadataAt(ctx, final.Hash)
+		_, meta, err := e.historicalMetadataAt(ctx, final.Hash)
 		if err != nil {
 			return i, err
 		}

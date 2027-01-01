@@ -25,6 +25,9 @@ func broadcastStoredPayout(ctx context.Context, rpc rpcClient, i payoutIntent) e
 	if err := validateBroadcastIntent(i); err != nil {
 		return err
 	}
+	if _, err := i.Request.ValidateNew(); err != nil {
+		return err
+	}
 	var hash string
 	// Exactly one endpoint and one submission attempt. An ambiguous response
 	// leaves the durable reservation pending for the next worker tick.

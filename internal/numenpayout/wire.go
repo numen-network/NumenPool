@@ -1,6 +1,8 @@
 // Package numenpayout implements the small, restricted transaction subset used
-// by the Numen payout signer. Only spec 10400, tx version 2, native Ed25519,
-// mortal Utility.batch_all(Balances.transfer_keep_alive) calls, zero tip.
+// by the Numen payout signer: native, mortal
+// Utility.batch_all(Balances.transfer_keep_alive) calls with zero tip. Only
+// spec 10400, tx version 2 is signed. Transactions of earlier known runtimes
+// can be verified, because ledgers and chain history contain them.
 package numenpayout
 
 import (
@@ -17,10 +19,24 @@ import (
 	"golang.org/x/crypto/blake2b"
 )
 
+// Runtime accepted for new payouts.
 const SpecVersion = 10400
 const TransactionVersion = 2
+
 const EraPeriod = 64
 const MaxRecipients = 64
+
+// SupportsSigning reports whether new payouts may be signed for a runtime.
+func SupportsSigning(spec, transaction uint32) bool {
+	return spec == SpecVersion && transaction == TransactionVersion
+}
+
+// SupportsVerification reports whether stored or on-chain payouts of a runtime
+// can be verified. Add a version only if it encodes the restricted subset in
+// this package identically; the signed payload itself commits to the version.
+func SupportsVerification(spec, transaction uint32) bool {
+	return SupportsSigning(spec, transaction) || spec == 10300 && transaction == 1
+}
 
 type Recipient struct {
 	Address      string `json:"address"`
@@ -101,8 +117,19 @@ func Compact(n *big.Int) []byte {
 	return out
 }
 func compactInt(n uint64) []byte { return Compact(new(big.Int).SetUint64(n)) }
+
+// ValidateNew applies the stricter rules for a payout that is about to be
+// signed or broadcast.
+func (r Request) ValidateNew() (*big.Int, error) {
+	if !SupportsSigning(r.SpecVersion, r.TransactionVersion) {
+		return nil, errors.New("runtime not enabled for new payouts")
+	}
+	return r.Validate()
+}
+
+// Validate accepts any verifiable runtime, including historical ones.
 func (r Request) Validate() (*big.Int, error) {
-	if r.SpecVersion != SpecVersion || r.TransactionVersion != TransactionVersion || r.BirthHeight == 0 || r.BirthHeight > uint64(^uint32(0))-EraPeriod {
+	if !SupportsVerification(r.SpecVersion, r.TransactionVersion) || r.BirthHeight == 0 || r.BirthHeight > uint64(^uint32(0))-EraPeriod {
 		return nil, errors.New("unsupported runtime or birth height")
 	}
 	if _, err := HashBytes(r.Genesis); err != nil {
@@ -215,6 +242,9 @@ func (r Request) Sign(key ed25519.PrivateKey) ([]byte, error) {
 	acc, err := Account(r.Sender)
 	if err != nil || !bytes.Equal(acc, key.Public().(ed25519.PublicKey)) {
 		return nil, errors.New("signer account mismatch")
+	}
+	if _, err = r.ValidateNew(); err != nil {
+		return nil, err
 	}
 	message, err := r.Payload()
 	if err != nil {

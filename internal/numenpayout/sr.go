@@ -29,6 +29,9 @@ func (r Request) SignSr(seed []byte) ([]byte, error) {
 	if err != nil || !bytes.Equal(a, p) {
 		return nil, errors.New("signer account mismatch")
 	}
+	if _, err = r.ValidateNew(); err != nil {
+		return nil, err
+	}
 	msg, err := r.Payload()
 	if err != nil {
 		return nil, err
