@@ -414,7 +414,11 @@ func (s *rewardLedger) availableLocked() (map[string]*big.Int, map[string]*big.I
 	return balances, paid, held
 }
 func (p *payoutLedger) verifyStoredIntent(i payoutItem, meta []byte) error {
-	if hashHex(meta) != i.Intent.MetadataHash {
+	layout, err := metadataLayoutHash(meta)
+	if err != nil {
+		return err
+	}
+	if layout != i.Intent.MetadataHash {
 		return errors.New("payout metadata differs")
 	}
 	return validatePayoutCall(meta, i.Intent.Request)

@@ -269,7 +269,7 @@ func (e *Engine) preflightPayout(ctx context.Context, raw, at string) (*big.Int,
 		return nil, fmt.Errorf("dry-run unavailable; payout not submitted: %w", err)
 	}
 	if result != "0x0000" {
-		return nil, errors.New("payout dry-run failed or unsupported response")
+		return nil, fmt.Errorf("payout dry-run failed or unsupported response: %.80q", result)
 	}
 	return fee, nil
 }

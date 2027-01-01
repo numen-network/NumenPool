@@ -1,6 +1,7 @@
 package numen
 
 import (
+	"bytes"
 	"github.com/numen-network/numen-pool/config"
 	"math/big"
 	"testing"
@@ -25,10 +26,10 @@ func TestDebtAndThreshold(t *testing.T) {
 	}
 }
 func TestRuntimeGate(t *testing.T) {
-	if !supportedRuntime(runtimeIdentity{"numen-runtime", 10300, 1}) {
+	if !supportedRuntime(runtimeIdentity{"numen-runtime", 10400, 2}) {
 		t.Fatal("supported runtime")
 	}
-	for _, x := range []runtimeIdentity{{"other", 10300, 1}, {"numen-runtime", 10301, 1}, {"numen-runtime", 10300, 2}} {
+	for _, x := range []runtimeIdentity{{"other", 10400, 2}, {"numen-runtime", 10401, 2}, {"numen-runtime", 10400, 1}} {
 		if supportedRuntime(x) {
 			t.Fatal(x)
 		}
@@ -39,5 +40,27 @@ func TestFrozenFunds(t *testing.T) {
 	_, v, err := decodeAccountInfo(payoutMetadata(), raw, true)
 	if err != nil || v.String() != "600" {
 		t.Fatal(v, err)
+	}
+}
+
+// Storage defaults such as the revive block builder's base fee change between
+// blocks of one runtime. They must not strand a signed payout; a changed type
+// registry must.
+func TestMetadataLayoutHash(t *testing.T) {
+	meta := payoutMetadata()
+	a, err := metadataLayoutHash(append(append([]byte(nil), meta...), 1, 2, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := metadataLayoutHash(append(append([]byte(nil), meta...), 9, 9, 9))
+	if err != nil || a != b {
+		t.Fatal("block-dependent metadata tail changed the layout hash", err)
+	}
+	c, err := metadataLayoutHash(bytes.Replace(meta, []byte("transfer_keep_alive"), []byte("transfer_keep_alivf"), 1))
+	if err != nil || c == a {
+		t.Fatal("changed call registry accepted", err)
+	}
+	if _, err = metadataLayoutHash(meta[:40]); err == nil {
+		t.Fatal("truncated metadata accepted")
 	}
 }

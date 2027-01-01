@@ -80,7 +80,7 @@ func TestNativeFeesAndPayoutEvidence(t *testing.T) {
 	if err != nil || f.String() != "28" || review != 1 {
 		t.Fatalf("fees: %v %v %v", f, review, err)
 	}
-	req := numenpayout.Request{Genesis: "0x" + genesis, Sender: address, SpecVersion: 10300, TransactionVersion: 1, BirthHash: "0x" + strings.Repeat("a", 64), BirthHeight: 100, Recipients: []numenpayout.Recipient{{Address: otherWallet(), AmountAtomic: "123"}}}
+	req := numenpayout.Request{Genesis: "0x" + genesis, Sender: address, SpecVersion: 10400, TransactionVersion: 2, BirthHash: "0x" + strings.Repeat("a", 64), BirthHeight: 100, Recipients: []numenpayout.Recipient{{Address: otherWallet(), AmountAtomic: "123"}}}
 	if err = validatePayoutCall(payoutMetadata(), req); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
 	if solo {
 		expectedAmount = "19800000000000000000"
 	}
-	expectedReq := numenpayout.Request{Genesis: "0x" + genesis, Sender: sender, SpecVersion: 10300, TransactionVersion: 1, BirthHash: birthHash, BirthHeight: 100, Nonce: 7, Recipients: []numenpayout.Recipient{{Address: recipient, AmountAtomic: expectedAmount}}}
+	expectedReq := numenpayout.Request{Genesis: "0x" + genesis, Sender: sender, SpecVersion: 10400, TransactionVersion: 2, BirthHash: birthHash, BirthHeight: 100, Nonce: 7, Recipients: []numenpayout.Recipient{{Address: recipient, AmountAtomic: expectedAmount}}}
 	events := goodReceiptEvents(expectedReq, 0)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -166,7 +166,7 @@ func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
 				result = included
 			}
 		case "state_getRuntimeVersion":
-			result = runtimeIdentity{"numen-runtime", 10300, 1}
+			result = runtimeIdentity{"numen-runtime", 10400, 2}
 		case "state_getMetadata":
 			result = numenpayout.Hex(metadata)
 		case "state_getStorage":

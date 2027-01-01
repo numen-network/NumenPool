@@ -11,7 +11,7 @@ func TestSignedMortalBatch(t *testing.T) {
 	key := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, 32))
 	sender, _ := Address(key.Public().(ed25519.PublicKey))
 	to, _ := Address(bytes.Repeat([]byte{9}, 32))
-	req := Request{Genesis: "0x" + strings.Repeat("11", 32), Sender: sender, SpecVersion: 10300, TransactionVersion: 1, BirthHash: "0x" + strings.Repeat("22", 32), BirthHeight: 100, Nonce: 7, Recipients: []Recipient{{to, "20000000000000000000"}}}
+	req := Request{Genesis: "0x" + strings.Repeat("11", 32), Sender: sender, SpecVersion: 10400, TransactionVersion: 2, BirthHash: "0x" + strings.Repeat("22", 32), BirthHeight: 100, Nonce: 7, Recipients: []Recipient{{to, "20000000000000000000"}}}
 	if extra := Hex(req.Extra()); extra != "0x45021c0000" {
 		t.Fatal(extra)
 	} // period 64; phase=36

@@ -1,5 +1,5 @@
 // Package numenpayout implements the small, restricted transaction subset used
-// by the Numen payout signer. Only spec 10300, tx version 1, native Ed25519,
+// by the Numen payout signer. Only spec 10400, tx version 2, native Ed25519,
 // mortal Utility.batch_all(Balances.transfer_keep_alive) calls, zero tip.
 package numenpayout
 
@@ -17,8 +17,8 @@ import (
 	"golang.org/x/crypto/blake2b"
 )
 
-const SpecVersion = 10300
-const TransactionVersion = 1
+const SpecVersion = 10400
+const TransactionVersion = 2
 const EraPeriod = 64
 const MaxRecipients = 64
 
