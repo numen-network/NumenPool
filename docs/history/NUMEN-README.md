@@ -1,510 +1,107 @@
-# Numen Pool — v0.7.0 (kapalı test / beta)
+# Numen Pool — historical releases (v0.2.0–v0.8.0 beta)
 
-MIT lisanslı [Not-Only-Mining-Pool](https://github.com/mining-pool/not-only-mining-pool)
-Go altyapısı üzerine Numen Proof of Scan desteği. Upstream kaynak ve lisanslar
-korunur.
+This English archive summarizes the earlier closed-test README. It records the design, compatibility and test limitations of those versions, not current operating instructions. For current installation, payment configuration and deployment, use the root README.
 
-**Önemli:** Bu paket gerçek NUMN transferi yapabilecek kod içerir, fakat yeni
-kurulum ve yükseltmede otomatik ödeme **kapalıdır**. Ana ağ üzerinde gerçek
-ödeme, blok bulma → ödül muhasebesi → ödeme döngüsü ve uzun süreli çok madencili
-test henüz yapılmamıştır. Dış madenci kabul etmeyin; aşağıdaki test aşamasında
-mevcut ödül adresinizi ve journal'ınızı değiştirmeyin.
+## v0.8.0-beta.2 — accounting diagnostics
 
-## v0.7.0 — Entegrasyonlar
+The accounting API reports runtimeProbeStage and payoutSchemaStatus separately. The payout call layout probe runs independently of subsidy decoding; it is not authorization to pay. Local logs report payout schema errors and distinguish missing or ambiguous author deposits from amount mismatches. Ledger validation and payment safety gates remain unchanged. Relevant messages contain "Numen runtime reward probe", "Numen payout schema probe" and "Numen reward review". This diagnostic release did not assert a live runtime compatibility fix.
 
-- Birlikte çalışan, farklı portlara bağlı POOL ve SOLO. Önerilen portlar
-  **3032 POOL**, **3033 SOLO**. Her port için integer VarDiff devam eder.
-  Paylar ve blok adayları değişmez politika etiketi taşır; SOLO payları
-  POOL ödül penceresine girmez. v0.6 politika dosyası korunur, diğer moda
-  ayrı politika kaydedilir. Tek port eski modu korur. v0.5 etiketsiz
-  geçmiş payları ödeme hakkı olarak otomatik dönüştürülmez.
-- Gerçekleşen yerel işlem ücretleri: aynı extrinsic içindeki
-  TransactionPayment.TransactionFeePaid ve madenciye Balances.Deposit
-  olayları eşleştirilirse, kaynak runtime 10300'ün madenciye düşen
-  %20 native fee + tip kuralına uyan **gerçek yatırılmış miktar** eklenir.
-  Belirsiz, eşleşmeyen, kendi işlemi ve EVM ücretleri dışarıda kalır;
-  inceleme sayacı gösterilir. v0.6'nın daha önce kesin kaydedilen blok
-  gelirleri değiştirilmez. Bu, tüm ücret gelirinin muhasebeleştirildiği
-  anlamına gelmez.
-- NUMN'nin 18 basamaklı tutarlarında tam sayı, komisyon, alacak,
-  ayrılmış ödeme, kesinleşmiş ödeme ve kalan harcanmamış alacak.
-  Havuz ödül adresine ait pay ayrı gösterilir; aynı adrese tekrar gönderilmez.
-- Ayrı Ed25519 ödeme imzalayıcısı; AES-GCM ile şifreli anahtar, scrypt,
-  terminalde parola girişi, özel Unix socket. Pool sürecine seed konulmaz.
-  İmzalayıcı yalnızca belirtilen chain genesis, kendi adresi ve üst tutar
-  sınırı için native Utility.batch_all içinde transfer_keep_alive imzalar.
-  Bu yerel süreç ayrımıdır, aynı OS kullanıcısına karşı güvenlik sınırı değildir.
-- Nonce, finalized/best runtime ve metadata, serbest bakiye, cüzdan rezervi,
-  işlem ücreti tavanı, payment_queryInfo ve system_dryRun kontrolü.
-  64 blok mortal extrinsic, sınırlı alıcı sayısı, sıfır tip.
-  Runtime spec 10300 / transactionVersion 1 dışında ödeme durur.
-  RPC method'ları yoksa veya dry-run başarılı değilse gönderim yapılmaz.
-- İmzalanan işlem dosyası atomik ve kalıcı kaydedilmeden gönderilmez.
-  Aynı anda en fazla bir çözülmemiş batch. RPC timeout veya yanıt kaybında
-  aynı imzalı işlem izlenir; yeni nonce ile tekrar ödeme oluşturulmaz.
-  GRANDPA kesinleşmesi, tam işlem hash'i ve aynı extrinsic index'inde
-  ExtrinsicSuccess + BatchCompleted + alıcı/tutar Transfer olayları
-  eşleşmeden borçtan düşülmez. Tam taranmış mortal süre dolumu ve
-  değişmemiş finalized nonce dışında rezerv otomatik kaldırılmaz.
-  Kesinleşmiş fakat başarısız/belirsiz işlem incelemeye alınır.
-  Sağlam zincir kanıtı bulunmadan journal'ı elle değiştirmeyin.
-- Web paneli TR/EN; POOL/SOLO portları, gerçek muhasebe, ödeme durumu,
-  ücretler, ayrılan tutar ve cüzdana ait son kesinleşen ödeme kayıtları.
-  API salt okunur, özel anahtar veya imzalı işlem yayınlamaz.
+## v0.7.0 — mixed modes and isolated payouts (closed beta)
 
-## Mevcut yerel kurulumu yükseltin
+The release integrated:
+- Concurrent POOL and SOLO on separate ports, typically 3032 and 3033, with integer VarDiff. Shares and candidates carry immutable policy labels; SOLO shares never enter a POOL reward window. Existing v0.6 policy is retained and a separate policy recorded for the other mode. Unlabelled v0.5 history is not automatically converted to payment entitlements.
+- Native transaction fees credited only when TransactionPayment.TransactionFeePaid and Balances.Deposit events match the miner within the same extrinsic and satisfy the reviewed runtime 10300 rule (20% native fee plus tip). Ambiguous, unmatched, own-transaction and EVM fees are excluded and counted for review. Previously finalized rewards remain unchanged.
+- Exact 18-decimal integer accounting for commissions, credits, reserved payouts, finalized payments and outstanding balances. Shares attributed to the pool reward wallet are tracked separately and not transferred back to itself.
+- Separate Ed25519 signer using AES-GCM, scrypt, hidden terminal password input and a private Unix socket. The pool process never receives the seed. The signer is restricted to the configured genesis, its own address and amount ceiling, signing native transfer_keep_alive calls within Utility.batch_all. This local process separation is not an isolation boundary against the same OS user.
+- Nonce, finalized and best runtime, metadata, free balance, reserve, fee limit, payment_queryInfo and system_dryRun checks; 64-block mortal extrinsics, bounded recipient count and zero tip. Release support was spec 10300 / transaction version 1 only. Missing RPC methods or an unsuccessful dry run prevent submission.
+- Signed transactions are durably and atomically stored before submission. At most one unresolved batch is allowed. RPC timeouts are reconciled against the original signature, not retried with a new nonce. Deduction requires GRANDPA finality, exact transaction hash, ExtrinsicSuccess, BatchCompleted, and matching recipient and amount Transfer events at the correct extrinsic index. Reservations are automatically released only after a fully scanned mortal expiry with unchanged finalized nonce; failed or ambiguous finalized results require review.
+- A read-only bilingual dashboard displayed mode ports, accounting, payment status, fees, reserves and wallet-specific finalized payment receipts without exposing private keys or signed transactions.
 
-Windows İndirilenler klasöründeki ZIP'i Ubuntu ev dizinine açın.
-Önce eski havuzu Ctrl+C ile durdurun (Desktop Miner node açık kalsın).
-Mevcut journal ve yan dizinlerinin, Redis'in tutarlı yedeğini alın.
+### Historical upgrade and test procedure
 
-```bash
-cd ~/numen-pool-v0.7.0
-bash scripts/build-numen.sh
-python3 scripts/upgrade-numen-config.py ../numen-pool-v0.6.0/config.numen.json
-./bin/numen-pool -c config.numen.json
-```
+Stop the previous process, preserve a consistent backup of journal sidecars and Redis, and unpack into a separate Linux directory. The upgrade-numen-config.py helper preserved RPC, genesis, reward address, Redis and journal, refused to overwrite an existing new configuration, and retained loopback listeners for local testing. It accepted old v0.5 or v0.6 configuration. Never run two versions on the same journal.
 
-v0.6 mevcut değilse v0.5 config yolunu kullanın. Helper mevcut yeni config'i
-üzerine yazmaz. Node RPC, genesis, ödül adresi, Redis ve kalıcı journal
-korunur. Eski config ayrı dosya olarak kalır; yerel test listener'ları
-127.0.0.1'de kalır. Eski sürümü aynı journal ile eşzamanlı çalıştırmayın.
-Yükseltme sonrası **ödemeleri etkinleştirmeyin**.
+The beta test used a synchronized node in Desktop Miner's Multi-Remote Solo + Pool mode and tested the two ports separately. Read-only endpoints included /api/accounting, /api/config/ports and /api/blocks. Expected settings were mixed mode with automatic payments disabled. runtimeStatus:ready describes verification of a sample network block; payoutCallReady:true describes call layout only, not a successful transfer. sampleNativeFeeAtomic and sampleFeeReview describe the sample, not actual pool revenue.
 
-Numen Desktop Miner'da Multi-Remote Solo + Pool, node senkronize,
-GPU %100 Pool. Sırayla `stratum+tcp://127.0.0.1:3032` ve
-`stratum+tcp://127.0.0.1:3033` ile test edin. Panel:
-http://127.0.0.1:20000/
+For payout experiments the release required an isolated testnet wallet, data tree and Redis namespace. Its original signer generated only Ed25519 wallets and did not import existing Sr25519 keys. Reward address, node miner address and signer address must agree. Never reuse journals bound to another wallet or genesis. The historical payout configuration included enabled, confirmGenesis, signerSocket, maxBatchRecipients, maxBatchAtomic, maxFeeAtomic, reserveAtomic and intervalSeconds; legacy disablePayment remained true. Unsafe payment RPC was never to be exposed publicly. Back up journals, blocks, evidence, accounting and payout state together while stopped. Disable payouts and reconcile chain history before restoring older backups. Keep the signer and recovery material private.
 
-```powershell
-Invoke-RestMethod -Uri "http://127.0.0.1:20000/api/accounting" | ConvertTo-Json -Depth 10
-Invoke-RestMethod -Uri "http://127.0.0.1:20000/api/config/ports" | ConvertTo-Json -Depth 10
-Invoke-RestMethod -Uri "http://127.0.0.1:20000/api/blocks" | ConvertTo-Json -Depth 10
-```
+Tests: canonical Rust PoScan golden vectors; Go engine, Stratum, pool, storage and API; signed extrinsics; mode-specific reward windows; native fee and transfer event fixtures; lost RPC responses and restart idempotency; rejection of corrupted receipts. Live-chain transfers and WSL Unix socket integration were not established by these tests.
 
-Beklenen: `mode: mixed`, portlarda `rewardMode: pool/solo`,
-`autoPaymentEnabled:false`, `payoutStatus:disabled` (önceden çözülmemiş
-ödeme yoksa). `runtimeStatus:ready` yalnızca örnek ağ bloğunun ödül
-olayının doğrulandığını gösterir; `payoutCallReady:true` yalnızca metadata
-çağrı şemasını doğrular (imza veya gerçek transfer testi değildir).
-`sampleNativeFeeAtomic` ve `sampleFeeReview` örnek ağ bloğuna aittir,
-havuz kazancı değildir. Havuzun gerçek blokları kesinleşmeden gelir sıfırdır.
+## v0.6.0 — reward accounting and VarDiff
 
-## İmzalayıcı ve ödeme testi (sonraki aşama; testnet)
+### accounting
 
-Bu aşama için **ayrı bir testnet cüzdanı ve ayrı veri dizini/Redis
-coin namespace'i** kullanın. Dahil edilen signer yalnızca Ed25519
-yeni cüzdan üretir; mevcut Sr25519 cüzdanını içe aktarmaz. Ödül
-adresinin signer'ın adresiyle ve node'un --miner adresiyle aynı
-olması gerekir. Ödül adresine ve genesis'e bağlı eski journal'ı
-yeniden kullanmayın. Ana ağda ödeme açmadan önce mevcut adres için uygun
-signer/migrasyon planı oluşturulmalıdır. Seed veya parolayı paylaşmayın.
-İmzalama anahtarının benzersiz, şifreli yedeğini saklayın.
-
-İmzalayıcı programının yardım bilgileri:
-```bash
-./bin/numen-payout-signer
-```
-Ödeme için `numen.payouts.enabled`, `confirmGenesis`, `signerSocket`,
-`maxBatchRecipients`, `maxBatchAtomic`, `maxFeeAtomic`,
-`reserveAtomic`, `intervalSeconds` alanları bulunur. Örnek config
-kapalıdır; legacy `disablePayment:true` korunmalıdır. Gerçek testnet
-ödeme aktivasyonu ayrı adımda yapılmalıdır. Ödeme RPC'si yalnızca loopback
-olmalı ve herkese açık unsafe RPC açılmamalıdır. İmzalayıcı çalışmıyorsa,
-zincir sürümü değişirse veya kanıt eksikse transfer gönderilmez.
-
-Tam journal + blocks + evidence + accounting + payouts verilerini
-birlikte, süreç durmuşken yedekleyin. Eski yedeği geri yüklerken
-ödemeleri kesinlikle kapatın ve zincir geçmişini yeniden doğrulamadan
-ödeme başlatmayın. İmzalayıcı sadece özel, yetkili kullanıcı için
-çalıştırılmalıdır; güvenilmeyen cüzdan işlemleri aynı hesaptan yapılmamalıdır.
-
-## Test kapsamı
-
-Rust canonical PoScan golden vectors; Go engine, Stratum, pool, storage,
-API; imzalı extrinsic oluşturma ve doğrulama; ayrı politika penceresi;
-native fee ve transfer event fixture'ları; RPC yanıtı kaybı ve restart
-sonrası tek ödeme kaydı; bozuk ödeme kanıtının reddi. Bu testler gerçek
-Numen node'a transfer göndermez. Unix socket entegrasyonu WSL'de ayrıca
-test edilecektir. Tarayıcı paneli API fixture'ları ile kullanılabilir.
-
----
-
-## Eski sürümlerin değişiklik günlüğü
-
-Aşağıdaki bölümler geçmiş sürümleri tarif eder. Mevcut sürümün
-kurulum ve ödeme talimatları için **v0.7.0** bölümünü izleyin.
-
-## v0.6.0 — Birleşik muhasebe, POOL / SOLO ve VarDiff
-
-### Canlı ödül testi ve muhasebe
-
-- Arka planda son GRANDPA-finalized ağ bloğunun hash'i, PoScan yazarı ve
-  parent runtime metadata'sı okunur. Gerçek `System.Events` çözülür.
-  Bu **ağ örneği** hiçbir zaman havuza blok veya gelir olarak yazılmaz.
-  `/api/accounting` çıktısında `runtimeStatus: ready`, `runtimeSpecVersion`,
-  `metadataVersion`, `sampleHeight` ve `sampleRewardAtomic` gösterilir.
-  Başka runtime/metadata veya beklenmedik olay olduğunda `review` döner.
-- Çözümleyici, kaynakları incelenen **numen-runtime spec 10300,
-  transactionVersion 1** ve portable SCALE metadata v14/v15 için yazıldı.
-  Sabit event indeksi kullanmaz. `Balances.Deposit` olayında
-  Finalization fazındaki gerçek PoScan yazarı ve miktar eşleşmelidir.
-  40 NUMN brüt başlangıç ödülünün yarısı, 12.500.000 blok halving
-  kuralı ile yalnızca doğrulama için karşılaştırılır. **Olay mevcut
-  değilse formülden alacak üretilmez.** İşlem ücretleri ve tipler,
-  validator ödülü ve yakım bu sürümün hesaplamasına dahil değildir.
-- Havuzun kendi tamamen kesinleşmiş adayının hash, aday kimliği,
-  parent runtime metadata hash'i, olay ve havuz ödül adresi eşleşmeden
-  kayıt oluşturulmaz. Belirsiz veya desteklenmeyen bloklar incelemede kalır.
-  Önceki sürüm adaylarının ham kanıtları korunur, politika etiketi
-  olmayan eski paylar otomatik olarak geriye dönük alacak oluşturmaz.
-- 18 basamaklı NUMN, zincirin atomik birimlerinde Go big.Int ile
-  hesaplanır. Redis'in float istatistikleri para muhasebesinde kullanılmaz.
-  Her blok değişmez ayrı dosyaya yazılır. Yeniden başlatmada kayıt ve
-  kaynak kanıtı kontrol edilerek bir kez yüklenir. Fee ve madenci payları
-  toplamı gerçek ödüle eşit olmak zorundadır. Yuvarlama artığı
-  deterministik en büyük kalan yöntemine göre dağıtılır.
-- POOL: başlangıç varsayılanı son ağ zorluğunun 2 katı kadar **atanmış
-  pay zorluğu** ağırlığıdır. Pencere bloğu bulan kabul edilmiş payda
-  kapanır. En eski pay gerekirse kesirli **iş ağırlığı** olarak alınır;
-  dolmamış ilk pencere için mevcut geçerli ağırlıklar kullanılır.
-  SOLO: yalnızca bloğu bulan madencinin cüzdanına atfedilir.
-  Bir süreç / journal bir dağıtım politikasına bağlıdır; aynı port
-  üzerinden kullanıcı başına SOLO/POOL seçimi henüz desteklenmez.
-  Aynı journal ile dağıtım politikasını değiştirmeyin.
-- Varsayılan komisyon %0, ödeme eşiği 1 NUMN. Bunlar test varsayımlarıdır.
-  `numen.accounting` alanı ilk çalıştırmadan önce ayarlanabilir:
-  `mode: "pool" | "solo"`, `feeBps: 0` (100 bps = %1),
-  `poolMultiplier: 2`, `minimumPayoutAtomic: "1000000000000000000"`.
-  Ödeme eşiği değişebilir; dağıtım politikası ilk açılıştan sonra kilitlenir.
-- `journal.accounting/policy.json` ve `rewards/block-*.json` kalıcıdır.
-  `payout-preview.json` yerel operatör dosyası, yalnızca eşiği geçen
-  bakiyelerin deterministik **ödeme önizlemesidir**, imzalanacak işlem değildir.
-  Hiçbir private key istenmez; transfer oluşturan API yoktur.
-  `paidAtomic=0` ve `autoPaymentEnabled=false` olarak kalır.
-  Tüm journal, blocks, evidence ve accounting dizinlerini birlikte yedekleyin.
-- `GET /api/accounting`: toplam ödül, komisyon, ayrılan tutar, eşik
-  ve runtime örneği. `GET /api/accounting/miner/{SS58}`: sadece o
-  cüzdanın önizleme bakiyesi. Blok API'sine ödül ve muhasebe durumu
-  eklendi. Dashboard'da Ödüller ve cüzdan bazlı bakiyeler TR/EN.
-  Toplu ödeme planı API'den yayınlanmaz.
+- A background probe decoded System.Events from a recent GRANDPA-finalized network block using author and parent metadata. It never recorded the sample as pool revenue. /api/accounting reported runtimeStatus, runtimeSpecVersion, metadataVersion, sampleHeight and sampleRewardAtomic; unsupported metadata and unexpected events required review.
+- The decoder used reviewed numen-runtime spec 10300, transaction version 1 and portable SCALE metadata v14/v15 without hard-coded event indices. A Finalization-phase Balances.Deposit had to match the true PoScan author and amount. The 40 NUMN initial gross reward, half assigned to mining, and 12,500,000-block halving schedule were used only for comparison. No credits were fabricated from a subsidy formula. Transaction fees, tips, validator rewards and burn were outside this version.
+- Pool accounting required a finalized candidate hash, identity, matching parent metadata hash, event evidence and reward wallet. Unsupported or ambiguous blocks remained under review. Legacy unlabelled shares did not automatically produce retroactive credits.
+- All amounts used big.Int in atomic units rather than Redis floating-point stats. Each block was recorded in an immutable file and loaded once after verifying evidence. Fees and miner allocations must sum exactly to the actual reward; deterministic largest-remainder allocation handles rounding.
+- POOL used a PPLNS window of assigned share difficulty, initially twice network difficulty. The finding share closed the window; the oldest share could contribute fractional work weight and a partially filled initial window used available valid weight. SOLO credited the finding wallet. Each process/journal was bound to one policy at this stage.
+- Test defaults were zero commission, 1 NUMN minimum and poolMultiplier:2. feeBps 100 equals 1%. The minimum could change, while the originally recorded distribution policy was locked.
+- journal.accounting/policy.json and rewards/block-*.json were persistent. payout-preview.json was an operator-only preview of balances above the threshold, not a transaction. No private key or transfer API was required. paidAtomic remained zero and autoPaymentEnabled false.
+- Public account and per-address endpoints returned reward, allocated amounts, commission, minimum and runtime samples. Block API added accounting status; the full payout plan was never public.
 
 ### VarDiff
 
-- Numen Stratum oturumlarında yeni iş kimliğine **atanan tam sayı hedef**
-  kaydedilir. Yeni zorluk ancak yeni template üzerinde uygulanır.
-  Eski işin geçerli payı eski hedefiyle doğrulanır ve aynı ağırlıkla
-  Redis ile journal'a işlenir. Önceki zorluk için kör tolerans kullanılmaz.
-- Varsayılan yeni port: başlangıç 131072, min 65536, max 16777216,
-  hedef pay aralığı 5 saniye, retarget 30 saniye, varyans 0.30.
-  Her adım en fazla iki kat / yarı; ağ difficulty üstüne çıkmaz.
-  Çok yavaş ya da boşta kalan madenci için aşağıya retarget de desteklenir.
-  `varDiff: null` ile sabit zorluk çalışmaya devam eder.
-  Upgrade helper uygun eski sabit portlarda VarDiff'i açar.
-- Numen miner'ın TCP mesajları ve aynı preHash'i eşleyen job book yapısı
-  korunur. Gerçek Desktop Miner/GPU ile retarget testi henüz yapılmadı.
+An integer target was recorded for every issued job. A target change took effect with a new template; earlier jobs were verified and accounted against their originally assigned targets without blind tolerance. New port defaults: difficulty 131072, minimum 65536, maximum 16777216, five-second target, 30-second retarget, variance 0.30. Each adjustment was at most double or half and never exceeded network difficulty. Downward retargeting supported idle or slow miners. varDiff:null kept fixed difficulty. The miner TCP format and matching preHash job book were preserved.
 
-### v0.5.0'dan yükseltme
+### Compatibility and limitations
 
-Eski çalışan havuzu Ctrl+C ile durdurun. ZIP'i açtıktan sonra Ubuntu'da:
+The historical config upgrade helper preserved old RPC, wallet, journals and Redis and supplied a new verifier path and VarDiff. Operators verified actual finalized rewards and miner previews against chain evidence; a ready runtime sample was not a pool credit.
 
-```bash
-cd ~/numen-pool-v0.6.0
-bash scripts/build-numen.sh
-python3 scripts/upgrade-numen-config.py ../numen-pool-v0.5.0/config.numen.json
-./bin/numen-pool -c config.numen.json
-```
+Synthetic portable metadata, mock RPC, event decoding, mismatched amounts and authors, truncated/duplicate records, exact targets, window boundaries, SOLO, rounding, restart, commissions and read-only APIs were tested. Live VarDiff, reward event decoding and actual finalized payment receipts remained unverified. Transfers were disabled. The file-based POOL scan limit was 1 GiB of share journal and one million active-window shares; larger pools required indexing, archival and load testing.
 
-Helper mevcut yeni config'i üzerine yazmaz, node/ödül adresi/journal/Redis
-ayarlarını korur. Yeni verifier yolunu düzenler ve önerilen VarDiff'i
-ekler. Eski journal ve zincir verisini silmeyin. Desktop Miner'da
-Multi-Remote Solo + Pool modunda senkronize node açık, GPU %100 Pool.
+## v0.5.0 — block discovery and chain finality
 
-```powershell
-Invoke-RestMethod -Uri "http://127.0.0.1:20000/api/accounting" | ConvertTo-Json -Depth 10
-Invoke-RestMethod -Uri "http://127.0.0.1:20000/api/blocks" | ConvertTo-Json -Depth 10
-```
+- A canonical PoScan share meeting the network target was recorded durably as a candidate before submission. A lost RPC response did not cause automatic resubmission.
+- Node submit acceptance was not finality or a reward. SCALE header, Blake2b-256 hash, parent, preHash, seal and miner identity were verified. A matching canonical block could revert to pending before finality; a finalized-height mismatch became not_canonical.
+- The read-only /api/blocks exposed candidates, pending, canonical, finalized, notCanonical, chainReady and the latest 100 candidates. Tracking continued approximately every 15 seconds, or five seconds when candidates were present, without blocking mining. RPC failure preserved previous results and marked tracking degraded.
+- The durable .blocks.jsonl sidecar imported valid prior candidates once. The share journal and Redis were retained. A finalized block's raw System.Events, parent runtime metadata and runtime version were stored under .evidence/. rewardEvidence:captured meant raw evidence only; decoding and allocation were not yet implemented. Archive-state RPC and storage growth needed planning.
+- Tested with canonical verifier and simulated node RPC: hashes, lost replies, reorgs, finality, noncanonical candidates, restarts, legacy journals and evidence files. Live mainnet finality was not tested end-to-end. Automatic payouts and VarDiff were disabled.
 
-`runtimeStatus: ready` görmek ilk kontrol; `sampleRewardAtomic` örnek
-ağ bloğudur, havuz ödülü değildir. `accountedBlocks: 0` normaldir.
-Gerçek havuz bloğu kesinleştikten sonra `rewardAtomic`,
-`accountedBlocks` ve madenci önizlemelerinin zincirle uyumunu
-doğrulayın. `review` olursa node runtime/metadata ve logları inceleyin.
-Otomatik transferi açmayı denemeyin.
+Local testers used stratum+tcp://127.0.0.1:3032 and checked /api/blocks for chainReady and updated best/finalized heights. Zero candidates was normal. Actual blocks required chain/explorer verification; mainnet difficulty must not be changed or rewards fabricated to accelerate a test.
 
-### Test kapsamı ve sınırlar
+## v0.4.1 — logo
 
-- Synthetic portable metadata ve RPC ile gerçek event yapısının çözümü,
-  yanlış miktar/yanlış runtime/yanlış madenci/tekrar/truncated kayıt reddi;
-  gerçek verifier ile eski ve yeni iş hedefi kontrolleri; POOL pencere
-  sınırı, SOLO, atomic yuvarlama, yeniden başlatma, komisyon,
-  yalnız okuma API, payout-preview ve statik panel.
-- Canlı node üzerinden ödül çözümleme, gerçek blok ve Desktop Miner
-  VarDiff davranışı kullanıcının WSL ortamında henüz doğrulanacak.
-- Otomatik imzalama/transfer, finalized transfer receipt ve çift ödeme
-  önleme **canlı ödeme için hazır değildir**. Bu sürümden çıkan önizleme
-  gerçek ödeme emri olarak kullanılmamalıdır. İşlem ücreti gelirleri dahil
-  edilmediği için bütün gerçek ödül dağıtımı tamamlanmış sayılmaz.
-- Tek süreç ve dosya tabanlı beta muhasebe. POOL tarama sınırı 1 GiB
-  share journal ve 1 milyon aktif pencere payı; aşılırsa inceleme, kayıt yok.
-  Büyük havuzlar için indeksleme, arşivleme/yedek, kaynak sınırı, ayrı
-  güvenli imzalayıcı ve yük testleri gereklidir.
+The supplied original Numen WebP logo was added to the dashboard header and favicon without modifying its bytes. Mining, statistics, APIs and payment behavior were unchanged.
 
-## v0.5.0 — Blok bulma ve zincir kesinliği
+## v0.4.0 — live dashboard
 
-- Gerçek ağ zorluğuna ulaşan canonical PoScan payı, node'a gönderilmeden
-  önce kalıcı aday günlüğüne kaydedilir. RPC yanıtı kaybolsa bile aday takip
-  edilir; otomatik olarak tekrar submit edilmez.
-- Node'un submit yanıtı ödül veya zincir onayı değildir. SCALE başlığı,
-  Blake2b-256 hash, parent, preHash, PoScan seal ve miner kimliği kontrol edilir.
-  Ana zincir ile eşleşen blok canonical olur; GRANDPA finalized zincirinde de
-  birebir eşleşirse finalized olur. Kesinleşmeden önce reorg ile pending
-  durumuna dönebilir. İlgili yükseklik kesinleşip aday eşleşmezse not_canonical.
-- `GET /api/blocks` ve paneldeki Bloklar bölümü salt okunurdur. `chainReady`
-  node başlıklarının uyumlu biçimde okunup doğrulandığını gösterir; henüz aday
-  yokken de test edilir. `candidates`, `pending`, `canonical`, `finalized`,
-  `notCanonical` sayaçları, en son 100 aday ve node yanıtı ayrıdır.
-  RPC hatasında önceki zincir kayıtları korunur ve takip durumu degraded olur.
-  Madenciliği engellemeden arka planda yaklaşık 15 saniyede bir (aday varsa
-  5 saniyede bir; RPC süreleri hariç) kontrol edilir.
-- Mevcut `numen.journal` yoluna eklenen `.blocks.jsonl` aday günlüğü
-  yeniden başlatmalarda korunur. Önceki sürümün geçerli aday kayıtları bir kez
-  içe alınır; mevcut share günlüğü ve Redis verisi silinmemelidir.
-  Aynı günlükle ikinci havuz sürecini çalıştırmayın.
-- Kesinleşmiş blok için ham System.Events, parent runtime metadata ve runtime
-  sürümü `numen.journal` yoluna eklenen `.evidence/` dizinine yazılır.
-  `rewardEvidence: captured` yalnızca bu ham kanıtların kaydedildiğini belirtir.
-  Runtime event decoding, gerçek ödül hesabı, dağıtım ve bakiye yazımı henüz yoktur.
-  Bu dosyaları yedekleyin; arşivlenmiş state RPC'de bulunamazsa kanıt pending
-  kalabilir. Disk kullanımı ve log büyümesi üretim öncesinde planlanmalıdır.
-- Testler: hash vektörleri, gerçek canonical verifier ile sahte node RPC,
-  yanıt kaybı, reorg, kesinleşme, zincir dışı aday, yeniden başlatma, önceki
-  günlükten geçiş ve kanıt dosyaları. Gerçek mainnet kesinleşmiş blok henüz
-  uçtan uca görülmedi. Otomatik ödemeler ve VarDiff kapalıdır.
+The embedded Go dashboard was served at /dashboard/ on the default API port 20000. No separate Node.js, npm or Nginx server was necessary. Original JSON APIs were preserved.
 
-### Yerel canlı test
+- Mobile-friendly, read-only bilingual dashboard with five-second same-origin updates.
+- Real Redis share history for 1/6/24 hours used 60 completed buckets (1/6/24 minutes). The unfinished period was excluded. Empty buckets showed zero, and retained Redis data remained available after upgrades. /api/pool/history?window=1h supported the three windows and cached until the minute ended; the beta request cap was 250,000 share samples, with an explicit error instead of an incomplete graph.
+- Wallet lookup returned 1/5/10-minute worker rates and active connections only for that wallet; the worker table showed ten rows at a time. The global miner/worker list was private at this stage.
+- Difficulty and Stratum port came from public configuration. The displayed connection address used the browser hostname. No transfers or management operations were available.
+- Redis failure returned 503; stale data was labelled. Private RPC, journal and password information was not exposed. Bind addresses remained unchanged; the version was intended for controlled local testing.
 
-Windows Desktop Miner'da Multi-Remote / Solo + Pool modunda node'u açık
-ve senkronize tutun. RTX 4060'ı %100 Pool'a yönlendirin. Havuz adresi
-`stratum+tcp://127.0.0.1:3032`. Havuz eski örnek config ile çalışıyorsa
-ödül adresini, journal yolunu ve Redis'i koruyun; verifier yolunu yeni sürüme
-çevirin. Aynı anda iki havuz çalıştırmayın.
+## v0.3.0 — pool and network stats
 
-```bash
-curl http://127.0.0.1:20000/api/blocks
-```
+- Added five- and ten-minute rates to pool, miner and worker APIs while preserving the previous 1-minute, 30-minute and 1/6/24-hour fields. Rates use assigned difficulty of accepted shares divided by the window length; initial long-window rates may be low.
+- activeMinerCount counts distinct authorized wallets, activeWorkerCount counts wallet/worker pairs, activeConnectionCount counts authorized open connections; minerCount preserves the historical Redis index.
+- shareStats includes accepted, rejected, stale and unavailable, with percentages over all recorded outcomes (null when empty). Stale/unavailable work earns neither rewards nor bans. Unauthorized submissions and protocol errors are excluded. shareStats10min only has data since v0.3; old counters were preserved and missing historical outcomes were not inferred.
+- /api/network and network expose finalized height, 32-byte little-endian difficulty as an exact decimal string, average interval over up to 100 finalized block intervals and estimated hashrate (difficulty / average seconds). updatedAt is Unix seconds. Sampling runs in the background around every 15 seconds, independent of mining; status is available, stale or unavailable and last valid values survive RPC errors.
+- API, Redis, active-worker counters, mock RPC and legacy data behavior were tested. Live-node network API verification remained outstanding.
 
-PowerShell:
-```powershell
-Invoke-RestMethod -Uri "http://127.0.0.1:20000/api/blocks" | ConvertTo-Json -Depth 10
-```
+## v0.2.0 — RPC and job management
 
-İlk hedef: `chainReady: true` ve güncellenen best/finalized yükseklikler.
-Aday sayısının sıfır olması normaldir; normal share blok değildir.
-Gerçek ağ zorluğunu karşılayan bir aday bulunursa zincir onayı ve hash'i
-panelde takip edin, ardından explorer ile doğrulayın. Testi hızlandırmak için
-mainnet ağ zorluğunu değiştirmeyin veya sahte ödül yazmayın.
+A Windows/WSL test showed job-not-found errors after an RPC timeout and disconnect following 92/100 invalid shares. This version distinguished neutral stale/unavailable work from actual invalid submissions. The historical implementation disconnected without a ban during outages and allowed reconnect on recovery; error logs repeated at ten-second intervals. HTTP polling disabled connection reuse to mitigate WSL connection issues. It validated older jobs on the same head by canonical replay; previous-head jobs were stale and excluded from invalid/ban counters. Existing configuration, journals and Redis data could be retained.
 
-## v0.4.1 — Numen logosu
+## Original core protocol and compatibility
 
-- Kullanıcının gönderdiği orijinal Numen WebP logosu, baytları değiştirilmeden
-  panel başlığına ve favicon olarak tarayıcı sekmesine yerleştirildi.
-- Madencilik, API, istatistikler ve ödeme davranışı değişmedi.
+- NOMP Stratum TCP/TLS, banning, Redis statistics and HTTP APIs; Numen Miner v1 wire format, eight-byte extranonce, integer difficulty, mining.notify [jobId, preHash, clean] and mining.submit [wallet.worker, jobId, nonceBE, work].
+- SS58 prefix 14240 with checksum; identity fixed for each connection. RPC chain_getBlockHash and mining_getTask polled every 500 ms plus request latency. mining_submitSeal [preHash, SCALE(nonce) || work] sent only for shares meeting the actual network target.
+- poscan-v1, genesis and reward-address validation; acceptance suspended when RPC was unavailable. Up to 32 jobs retained on the same head, clean jobs on a new head or recovery. Stale and unavailable results did not earn rewards or bans.
+- Every share replayed with canonical Compute::work; startup reference hash and build-script golden vectors checked. Fake work, insufficient target, bad nonce prefix, duplicate and stale shares rejected.
+- fsync-backed JSONL share/candidate journals; imported meant node acceptance, not finality; unknown outcomes required chain research. Default loopback binding and bounded parallel verification.
 
-## v0.4.0 — Canlı web paneli
+Historical beta requirements were Debian 13/Linux x86_64, Go 1.24.1+, stable Rust (edition 2024, tested 1.101.0), C compiler and Redis. The original local procedure used an isolated synchronized Numen node, a dedicated miner address matching the pool, loopback RPC and Redis, one pool instance and configurable positive integer difficulty. Web Miner requires a gateway allowlist; browsers do not connect directly to TCP Stratum.
 
-Havuzu önceki sürümde olduğu gibi derleyip çalıştırın. Tarayıcıdan
-**http://127.0.0.1:20000/dashboard/** adresini açın (varsayılan API portu).
-HTML, CSS ve JavaScript Go binary içine gömülür; ayrı Node.js, npm, Nginx,
-CORS ayarı veya ikinci web sunucusu gerekmez. Orijinal JSON API adresleri korunur.
+### Source provenance
 
-- Türkçe / İngilizce, mobil uyumlu, salt okunur web arayüzü. Havuz, ağ, share
-  ve aktif oturum istatistikleri aynı origin üzerinden canlı okunur (5 saniye).
-- 1/6/24 saat geçmişi gerçek Redis pay serisinden hesaplanır. Her aralık 60
-  tamamlanmış kovadan oluşur (1/6/24 dakika); henüz tamamlanmayan son dakika
-  grafiğe girmez. Pay olmayan kovalar 0 gösterir; eski veriler Redis'te duruyorsa
-  yükseltme sonrasında da görünür. API:
-  `GET /api/pool/history?window=1h` (1h, 6h veya 24h). Veriler dakika
-  sonuna kadar cache'lenir. Beta grafiği tek istek başına 250.000 pay örneği
-  üst sınırına sahiptir; sınır aşılırsa eksik grafik yerine açık hata gösterir.
-  Büyük havuzlarda önceden toplanan istatistik kovaları ve yük testi gerekir.
-- Cüzdanla madenci sorgusu, 1/5/10 dakika worker hızları ve bağlantı durumu.
-  `/api/miner/{miner}` üzerindeki `activeRigs` yalnızca sorgulanan adrese ait
-  yetkilendirilmiş bağlantıları gösterir. Worker tablosu sayfa başına 10 kayıt.
-  Global madenci/worker listesi public API'den açılmaz.
-- Zorluk ve Stratum portu mevcut public config'ten okunur. Gösterilen bağlantı
-  adresi panelin tarayıcıdaki host adını kullanır (yerel beta için localhost).
-  Ödeme ve yönetim işlemleri panelden gerçekleştirilemez.
-- Redis hatası durumunda istatistik API'si 503 döndürür; arayüz son değerlerin
-  güncelliği konusunda uyarı gösterir. Gizli RPC/journal/şifre bilgileri açılmaz.
-- API ve Stratum bind adresleri değişmemiştir. Sadece yerel, size ait cihazlarda
-  test edin; ana ağ ödül muhasebesi ve ödemeler hazır değildir.
+- NOMP: `528ce507d9882db633281460de4e84a424cefc15`, MIT.
+- Numen node: `8e64b5cf12987966e9e39bc16ee3a5f99ca41099`, MIT; runtime source spec 10300; poscan-v1. The verifier retained obj-asteroid and poscan sources from this snapshot with adapted workspace dependency manifests.
+- spectral3d: `af77fd99dc8dce93adb4eb869b667a03bccfe78b`, MIT.
+- Wire compatibility was compared with Numen Miner 1.0.0 and Web Miner 1.0.0 source. No live device/mainnet end-to-end verification was claimed.
+- The upstream web portal was not included because the retrieved revision lacked a license file.
 
-v0.4.0 → v0.5.0 tarihsel güncelleme örneği (v0.6.0 için yukarıdaki helper kullanılmalıdır):
-```bash
-cd ~/numen-pool-v0.5.0
-bash scripts/build-numen.sh
-if [ -f ../numen-pool-v0.4.1/config.numen.json ]; then
-  cp ../numen-pool-v0.4.1/config.numen.json .
-else
-  cp ../numen-pool-v0.4.0/config.numen.json .
-fi
-sed -i -E 's|numen-pool-v0\.[1234]\.[01]/bin|numen-pool-v0.5.0/bin|g' config.numen.json
-./bin/numen-pool -c config.numen.json
-```
-
-## v0.3.0 — Havuz ve ağ istatistikleri
-
-- Havuz, madenci ve rig API'lerinde 5 ve 10 dakikalık çalışma hızı pencereleri
-  eklendi; önceki 1 dakika, 30 dakika, 1/6/24 saat alanları korundu. Tahmin,
-  yalnızca kabul edilen payların atanan zorluğunun pencere süresine bölünmesidir.
-  Yeni çalışmaya başlandığında uzun pencere dolana kadar düşük görünmesi normaldir.
-- `activeMinerCount`: yetkilendirilmiş açık oturumların benzersiz cüzdan sayısı.
-  `activeWorkerCount`: benzersiz cüzdan/worker çiftleri;
-  `activeConnectionCount`: yetkilendirilmiş açık bağlantı sayısı.
-  `minerCount` ise geriye uyumluluk için tarihsel Redis indeksidir.
-- `shareStats`: toplam kabul (`accepted`), geçersiz (`rejected`), eski iş
-  (`stale`), node/doğrulayıcı kullanılamıyor (`unavailable`).
-  Yüzdeler bütün kayıtlı sonuçlar üzerinden hesaplanır:
-  kabul = accepted / total; ret = (rejected + stale + unavailable) / total.
-  Sonuç yoksa yüzdeler null olur. Stale/unavailable iş karşılığı veya ban cezası
-  üretmez. Yetkisiz gönderimler ve protokol hataları bu istatistiğe dahil değildir.
-- `shareStats10min`: son 10 dakikanın sonuçları, yalnızca v0.3'ten beri kaydedilen
-  olaylardan oluşur. Eski Redis toplamları korunur; önceki sürümlerde kayıt
-  edilmeyen stale/unavailable sonuçları geriye dönük hesaplanamaz.
-- `network` ve yeni `/api/network`: Numen node'undan finalized yükseklik,
-  32 byte little-endian zorluk (tam ondalık **string**), son en fazla 100
-  finalized blok aralığında ortalama blok süresi (saniye) ve tahmini ağ hashrate
-  (H/s = zorluk / ortalama süre). `updatedAt` Unix saniyesidir. 15 saniyelik
-  arka plan örnekleme (RPC süresine ek olarak) madencilikten bağımsızdır.
-  `status`: available, stale (son geçerli ölçüm), unavailable (henüz ölçüm yok).
-  RPC hata verirse geçerli son değerler korunur ve stale olarak işaretlenir.
-  Bu tahmin Web Miner'daki aynı zincir verisi formülünü kullanır.
-- API, Redis, aktif worker sayımı, mock RPC ve eski veri davranışı testleri eklendi.
-  Canlı node üzerinde yeni ağ API'si henüz doğrulanmadı.
-- Ödeme sistemi ve public pool açma koşulları değişmedi. Eski config, Redis
-  ve journal korunabilir; verifier yolu yeni dizine yönlendirilmelidir.
-
-## v0.2.0 — RPC ve iş yönetimi düzeltmesi
-
-Gerçek Windows/WSL testinde node RPC timeout sonrasında `job not found` hataları
-ve 92/100 geçersiz pay nedeniyle otomatik bağlantı kesilmesi görüldü.
-- RPC zaman aşımında madenci bağlantısı ban olmadan kesilir. Yeni iş yoksa login reddedilir.
-- RPC geri geldiğinde madenci tekrar bağlanabilir; hata logları her 10 saniyede tekrarlanır.
-- HTTP polling için bağlantı yeniden kullanımı kapatıldı. Bu, Windows/WSL'deki olası eski
-  bağlantı sorunlarını azaltmayı amaçlar; Desktop Miner node'u durduruyorsa bu paket node'u
-  kendiliğinden başlatamaz.
-- Aynı başa ait daha eski işlere ait geçerli paylar canonical replay ile doğrulanır.
-  Ağ başı değişince eski işler reddedilir, fakat ban hesabına katılmaz.
-- Work unavailable ve stale hataları Redis invalid/ban sayaçlarına yazılmaz, hiçbir pay
-  bu hatalar için ödüllendirilmez.
-- Yeni paket önceki config'inizle uyumludur. Verifier yolunu yeni dizine yönlendirin.
-  Eski journal ve Redis verisini silmeniz gerekmez.
-
-## Neler çalışıyor?
-
-- NOMP Stratum TCP/TLS, ban sistemi, Redis istatistikleri ve HTTP API.
-- Numen miner v1 Stratum wire biçimi: 8-byte extranonce, integer zorluk, `mining.notify [jobId, preHash, clean]`,
-  `mining.submit [wallet.worker, jobId, nonceBE, work]`.
-- SS58 prefix 14240 ve checksum kontrolü. Login kimliği bağlantı boyunca değiştirilemez.
-- Numen RPC: `chain_getBlockHash` ve `mining_getTask`; polling 500 ms (istek gecikmesi eklenir).
-  `mining_submitSeal [preHash, SCALE(nonce) || work]` sadece gerçek ağ hedefini sağlayan paylar için.
-- `poscan-v1` protokolü, genesis ve node'un ödül adresi kontrolü. RPC kesildiğinde pay
-  kabulü durdurulur. Aynı zincir başına ait en fazla 32 iş saklanır; clean job sadece yeni başta veya RPC geri geldiğinde gönderilir. Eski başın işleri stale sayılır. RPC kesintisi veya stale işler ban cezası oluşturmaz.
-- Her pay için zincirin orijinal Compute::work kodu ile canonical replay. İlk başlangıçta
-  referans hash kontrolü; derleme scripti zincirin bütün 4 golden vektörünü test eder.
-- Sahte work, düşük zorluk, hatalı nonce prefix, duplicate ve stale pay reddi.
-- Payların ve aday blok sonuçlarının fsync'li JSONL günlüğü. `imported` node'un
-  kabul ettiği adayı gösterir, GRANDPA finality anlamına gelmez. `unknown` sonuçları
-  zincirden araştırılmalıdır.
-- Varsayılan yerel bind, herkese açık RPC yok; eşzamanlı PoScan doğrulayıcı sayısı sınırlı.
-
-## Derleme (Debian 13 / Linux x86_64)
-
-Go 1.24.1+, Rust stable (edition 2024; test edilen 1.101.0), C derleyicisi,
-Redis ve derleme bağımlılıklarını indirmek için internet erişimi gerekir.
-
-```bash
-sudo apt update
-sudo apt install build-essential redis-server
-sudo systemctl enable --now redis-server
-bash scripts/build-numen.sh
-```
-
-Go ve Rust'ı resmi dağıtımlarından kurun (Debian paketinin sürümünü kontrol edin).
-Kaynak paketinde platforma özel derleme çıktısı yoktur; script iki çalıştırılabilir dosya üretir.
-
-## Kapalı test kurulumu
-
-1. Ayrı, senkronize bir Numen node kullanın. Ödül adresi olarak test için kendi kontrolünüzde
-   bir SS58 adresi seçin; node ile havuz config'indeki adres aynı olmalıdır. Validatörünüzün
-   yapılandırmasına dokunmayın. Madencilik RPC'yi internete açmayın.
-2. Node'u aynı makinede kendi zincir dosyanızla başlatın:
-   `numen --chain mainnet-raw.json --miner YOUR_SS58_ADDRESS`.
-   Bu örnek ana ağ zincir dosyası içindir. Testnet kullanacaksanız testnet zincir dosyasını,
-   gerçek testnet genesis hash'ini ve coin.testnet=true alanını kullanın.
-3. Redis'i loopback'te bırakın; AOF/persistence ve yedekleri yapılandırın. Beta için varsayılan
-   Stratum ve API de sadece 127.0.0.1 üzerinde çalışır.
-
-```bash
-sudo install -d -m 0755 /opt/numen-pool/bin
-sudo install -m 0755 bin/numen-pool bin/numen-poscan-verifier /opt/numen-pool/bin/
-sudo install -d -m 0700 -o "$(id -un)" /var/lib/numen-pool
-cp config.numen.example.json config.numen.json
-# config.numen.json'da poolAddress.address alanını kendi ödül adresinizle değiştirin.
-# nodeRpc, genesisHash, verifierWorkers ve madencilik portunu kontrol edin.
-/opt/numen-pool/bin/numen-pool -c config.numen.json
-```
-
-İlk bağlantı testinde network difficulty 16384 altında ise örnek port zorluğunu düşürün.
-Port zorluğu ağ zorluğunun üstündeyken iş gönderilmez. Diff pozitif tam sayı olmalıdır.
-VarDiff v0.6.0 ile desteklenir; varDiff=null sabit zorluk modudur. Çok düşük diff DoS/CPU yükü oluşturur; diff=1 sadece
-yerel sentetik testlerde kullanılmalıdır.
-
-Aynı makinede madenci adresi: `stratum+tcp://127.0.0.1:3032`. Kullanıcı adı:
-`YOUR_NUMEN_ADDRESS.rig1`, şifre: `x`. Uzak masaüstü testleri için SSH tüneli kullanın
-veya yalnızca size ait test cihazlarıyla sınırlı ağda çalışın; public bind yapmayın.
-Web Miner'ın mevcut gateway havuz allowlist'ine gerçek havuz adresinin ayrıca eklenmesi
-gereklidir. Tarayıcı doğrudan TCP Stratum'a bağlanamaz.
-
-```bash
-curl http://127.0.0.1:20000/api/pool
-curl http://127.0.0.1:20000/api/network
-curl http://127.0.0.1:20000/api/config/ports
-curl http://127.0.0.1:20000/api/miner/YOUR_NUMEN_ADDRESS
-tail -f /var/lib/numen-pool/shares.jsonl
-```
-
-## Kaynak ve uyumluluk
-
-- NOMP commit: `528ce507d9882db633281460de4e84a424cefc15`, MIT.
-- Numen node commit: `8e64b5cf12987966e9e39bc16ee3a5f99ca41099`, MIT; runtime
-  kaynak spec 10300; protokol poscan-v1. Verifier bu snapshot'taki obj-asteroid ve poscan
-  kaynaklarını değiştirmeden içerir (workspace bağımlılık manifestleri uyarlanmıştır).
-- spectral3d commit: `af77fd99dc8dce93adb4eb869b667a03bccfe78b`, MIT.
-- Stratum uyumluluğu kullanıcının Numen Miner 1.0.0 ve Web Miner 1.0.0 kaynakları ile
-  karşılaştırıldı; gerçek cihaz veya canlı mainnet uçtan uca testi yapılmadı.
-- Upstream web portalı ayrı bir depoda bulunur; çekilen sürümde lisans dosyası
-  olmadığından pakete dahil edilmedi.
-
-## Test kapsamı ve sınırlamalar
-
-- Rust: 4 golden hash vektörü, tekrarlanabilirlik.
-- Go: SS58 checksum, endian dönüşümü, exact U256 hedef karşılaştırması, sahte / duplicate /
-  yanlış worker / stale pay, gerçek canonical verifier, mock node submitSeal ile SCALE byte uyumu.
-- TCP entegrasyon: subscribe, authorize, difficulty, notify, gerçek work submit, duplicate
-  rejection, Redis uyumlu test sunucusunda valid/invalid counters; RPC outage + reconnect;
-  aynı başta eski iş, yeni başta stale ve duplicate koruması. Upstream stratum ve
-  pool paketlerinin mevcut testleri.
-- Ağın gerçek node'u, TLS sertifikalı bağlantı, madenci GPU performansı, uzun süreli
-  yük testi ve özel/çoklu port operasyonu henüz test edilmedi. v0.6.0 ödül muhasebesi sentetik metadata ile test edildi; canlı zincir verisi bekleniyor.
-- DoS, disk dolması, journaling ve Redis hata senaryoları, kalıcı duplicate yönetimi,
-  oturum/iş yeniden başlatma ve worker/rate limit sertleştirmesi public yayından önce gerekir.
-- Sonraki aşama: gerçek testnet node ile end-to-end blok üretimi; ardından finalized
-  canonical block hash/height ve gerçek miner ödülü event'lerinden izlenebilir ledger,
-  18 decimal için kesin integer muhasebe, yeniden başlatmaya dayanıklı PROP/POOL/SOLO
-  ve güvenli ayrı imzalayıcı. Ödemeler en son açılmalıdır.
-
-### v0.8.0-beta.2 — accounting diagnostics
-
-The accounting API now reports `runtimeProbeStage` and `payoutSchemaStatus` separately. The payout call layout probe runs independently of subsidy decoding; it is not authorization to pay. Local logs report the payout schema error and distinguish a missing/ambiguous author deposit from an amount mismatch. Existing ledger validation and payment safety gates remain unchanged. Capture local lines containing `Numen runtime reward probe`, `Numen payout schema probe`, and `Numen reward review` after startup. Do not enable automatic payouts based on this diagnostic release. No live runtime compatibility fix is asserted.
+Early testing included four Rust golden hash vectors and reproducibility, SS58 checksum, endian conversion, exact U256 targets, canonical verifier, mock RPC SCALE payloads, TCP subscribe/authorize/difficulty/notify/submit and duplicate rejection, Redis-compatible counters, outage/reconnect and earlier-job protection. Live TLS, GPU performance, long-duration load, multi-port operation, disk-full and Redis faults, persistent duplicate state and resource hardening still required validation before a public release. Later versions introduced finalized receipt reconciliation and isolated signing; never treat old preview amounts as payment orders.

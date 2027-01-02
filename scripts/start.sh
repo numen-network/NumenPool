@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 cd "$(dirname "$0")/.."
 umask 077
 [[ -f config.numen.json ]] || { echo "Pool is not configured. Run bash scripts/setup.sh first."; exit 1; }
@@ -18,7 +20,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 scripts/apply-pending.py
+python3 scripts/remove-web-admin.py
 mode=$(python3 scripts/rpc_preflight.py plan)
 if [[ "$mode" == bridge ]]; then
   python3 scripts/rpc_preflight.py serve &
@@ -38,7 +40,6 @@ if ! python3 scripts/check-redis.py; then
   echo "Start your configured Redis service (on Ubuntu/Debian: sudo service redis-server start), then retry."
   exit 1
 fi
-if [[ "${NUMEN_ENABLE_TOTP:-0}" == 1 && -f secrets/admin.totp ]]; then export NUMEN_TOTP_FILE="$PWD/secrets/admin.totp"; else unset NUMEN_TOTP_FILE; fi
 if ! python3 -c 'import json,sys; sys.exit(0 if json.load(open("config.numen.json"))["numen"]["payouts"]["enabled"] else 1)'; then
  echo "Automatic payments disabled; running pool without signer."
 else

@@ -44,6 +44,7 @@ func NewEnginePool(options *config.Options) *Pool {
 	ss.Live = live
 	ss.Engine = eng
 	ss.DB = db // engine-mode share persistence (stats/accounting)
+
 	apiServer.SetActiveCounts(ss.ActiveEngineCounts)
 	apiServer.SetActiveRigs(ss.ActiveEngineRigs)
 	apiServer.RegisterConnectedModes(ss.ConnectedModes, eng.ModeRewards)
@@ -53,7 +54,7 @@ func NewEnginePool(options *config.Options) *Pool {
 	apiServer.RegisterBlockStatus(eng.BlockStatus)
 	apiServer.RegisterLiveShares(func() interface{} { return eng.LiveShares() })
 	eng.StartBlockTracker()
-	apiServer.RegisterWalletBalance(eng.WalletBalance)
+
 	apiServer.RegisterAccounting(eng.AccountingStatus, eng.MinerAccounting)
 	apiServer.RegisterRecentPayouts(eng.RecentPayouts)
 	return &Pool{Options: options, Live: live, Engine: eng, APIServer: apiServer, StratumServer: ss, Stats: NewStats()}

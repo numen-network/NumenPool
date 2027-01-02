@@ -114,7 +114,7 @@ func TestCandidateFinalityAndEvidence(t *testing.T) {
 			if req.Params[0] != parentHash {
 				t.Error("runtime version requested at wrong block")
 			}
-			result = runtimeIdentity{SpecName: "numen", SpecVersion: 10400, TransactionVersion: 2}
+			result = runtimeIdentity{SpecName: "numen", SpecVersion: 10300, TransactionVersion: 1}
 		case "state_getMetadata":
 			if req.Params[0] != parentHash {
 				t.Error("metadata requested at wrong block")

@@ -14,8 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"github.com/numen-network/numen-pool/api"
 	"github.com/numen-network/numen-pool/bans"
 	"github.com/numen-network/numen-pool/config"
@@ -41,8 +39,6 @@ func (e *idleEngine) OnSubscribe(engine.Session, []interface{}) (interface{}, []
 }
 func (e *idleEngine) OnSubmit(engine.Session, []interface{}) *types.Share { return &types.Share{} }
 func (e *idleEngine) Watch(func()) error                                  { <-e.stop; return nil }
-
-const adminPassword = "reload-test-password"
 
 type harness struct {
 	t     *testing.T
@@ -81,11 +77,6 @@ func (e *reconfEngine) PrepareReload(*config.Options) (func() []string, error) {
 func newHarness(t *testing.T, engines ...engine.Engine) *harness {
 	t.Helper()
 	dir := t.TempDir()
-	hash, _ := bcrypt.GenerateFromPassword([]byte(adminPassword), 10)
-	hashFile := filepath.Join(dir, "admin.hash")
-	if err := os.WriteFile(hashFile, hash, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	h := &harness{t: t, path: filepath.Join(dir, "config.json"), portA: freePort(t), portB: freePort(t)}
 	h.doc = map[string]interface{}{
 		"engine": "numen", "disablePayment": true, "numen": map[string]any{},
@@ -97,7 +88,6 @@ func newHarness(t *testing.T, engines ...engine.Engine) *harness {
 		"api": map[string]interface{}{
 			"host": "127.0.0.1", "port": freePort(t),
 			"allowedOrigins": []string{"https://pool.test"},
-			"admin":          map[string]interface{}{"username": "operator", "passwordHashFile": hashFile, "sessionTTLSeconds": 600},
 		},
 	}
 	raw := h.write()
@@ -182,11 +172,8 @@ func TestReloadIsAllOrNothing(t *testing.T) {
 		strconv.Itoa(h.portA): map[string]interface{}{"diff": 8},
 		strconv.Itoa(h.portB): map[string]interface{}{"diff": 1},
 	})
-	bad := filepath.Join(t.TempDir(), "bad.hash")
-	_ = os.WriteFile(bad, []byte("not a bcrypt hash"), 0o600)
-	h.set("api.admin.passwordHashFile", bad)
-
-	if r := h.pool.Reload("admin", ""); r.OK || !strings.Contains(strings.Join(r.Errors, " "), "bcrypt") {
+	h.set("api.allowedOrigins", []string{"*"})
+	if r := h.pool.Reload("signal", ""); r.OK || !strings.Contains(strings.Join(r.Errors, " "), "allowedOrigins") {
 		t.Fatalf("report: %+v", r)
 	}
 	if accepts(h.portB) {
@@ -242,7 +229,7 @@ func TestReloadAppliesRuntimeSettings(t *testing.T) {
 	}
 }
 
-func (h *harness) admin(method, path, csrf string, cookie *http.Cookie, body string) *httptest.ResponseRecorder {
+func (h *harness) request(method, path, csrf string, cookie *http.Cookie, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, "https://api.test"+path, strings.NewReader(body))
 	r.TLS = &tls.ConnectionState{}
 	r.Header.Set("Origin", "https://pool.test")
@@ -258,34 +245,19 @@ func (h *harness) admin(method, path, csrf string, cookie *http.Cookie, body str
 	return w
 }
 
-func TestAdminReloadEndpoint(t *testing.T) {
+func TestHTTPReloadRemoved(t *testing.T) {
 	h := newHarness(t)
-	if w := h.admin("POST", "/admin-api/reload", "", nil, ""); w.Code != 401 {
-		t.Fatalf("anonymous reload: %d", w.Code)
-	}
-	if w := h.admin("POST", "/api/reload", "", nil, ""); w.Code == 200 {
-		t.Fatal("reload reachable on the public API")
-	}
-	login := h.admin("POST", "/admin-api/auth/login", "", nil, `{"username":"operator","password":"`+adminPassword+`"}`)
-	if login.Code != 200 {
-		t.Fatalf("login: %s", login.Body.String())
-	}
-	var session struct{ CSRFToken string }
-	_ = json.Unmarshal(login.Body.Bytes(), &session)
-	cookie := login.Result().Cookies()[0]
-
-	if w := h.admin("POST", "/admin-api/reload", "", cookie, ""); w.Code != 403 {
-		t.Fatalf("reload without CSRF token: %d", w.Code)
-	}
 	h.set("connectionTimeout", 1200)
-	w := h.admin("POST", "/admin-api/reload", session.CSRFToken, cookie, "")
-	var report api.ReloadReport
-	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || w.Code != 200 || !report.OK || report.Trigger != "admin" {
-		t.Fatalf("reload: %d %s", w.Code, w.Body.String())
+	for _, path := range []string{"/admin-api/reload", "/api/reload"} {
+		if w := h.request("POST", path, "obsolete", &http.Cookie{Name: "numen_admin_session", Value: "retired"}, ""); w.Code != 404 {
+			t.Fatalf("%s: %d", path, w.Code)
+		}
 	}
-	w = h.admin("GET", "/admin-api/reload", "", cookie, "")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "connectionTimeout") {
-		t.Fatalf("status: %d %s", w.Code, w.Body.String())
+	if h.pool.Live.Get().ConnectionTimeout != 600 {
+		t.Fatal("HTTP reloaded pool")
+	}
+	if r := h.pool.Reload("signal", ""); !r.OK || h.pool.Live.Get().ConnectionTimeout != 1200 {
+		t.Fatalf("signal reload: %+v", r)
 	}
 }
 

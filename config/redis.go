@@ -30,6 +30,7 @@ func (ro *RedisOptions) ToRedisOptions() *redis.Options {
 
 	if ro.TLS != nil {
 		tlsConfig = ro.TLS.ToTLSConfig()
+		tlsConfig.ServerName = ro.Host
 	}
 
 	return &redis.Options{

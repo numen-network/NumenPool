@@ -57,7 +57,6 @@ func (p *Pool) EnableReload(path string, raw []byte) error {
 	p.reload.mu.Lock()
 	p.reload.path, p.reload.file, p.reload.applied = path, file, fileVersion(raw)
 	p.reload.mu.Unlock()
-	p.APIServer.SetReloader(p)
 	return nil
 }
 

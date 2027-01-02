@@ -110,6 +110,7 @@ def plan(config, check_task=True):
         return "direct", target, None
     # The local port must be unused. Do not displace an existing listener.
     with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", target[1]))
         except OSError as exc:
@@ -131,6 +132,9 @@ class Server(ThreadingHTTPServer):
         self.upstream = upstream
         self.slots = threading.BoundedSemaphore(16)
         super().__init__(address, Handler)
+
+    def forward(self, body):
+        return request(*self.upstream, body, "localhost:9944")
 
     def process_request(self, request_socket, client_address):
         if not self.slots.acquire(blocking=False):
@@ -172,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) != length:
                 self.send_error(400)
                 return
-            status, data = request(*self.server.upstream, body, "localhost:9944")
+            status, data = self.server.forward(body)
         except (OSError, ValueError, http.client.HTTPException):
             self.send_error(502, "Windows node RPC unavailable")
             return

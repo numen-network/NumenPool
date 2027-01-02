@@ -1,5 +1,5 @@
 [Unit]
-Description=Numen mining pool
+Description=Numen Pool v2.0.0
 After=network-online.target redis-server.service
 Wants=network-online.target
 [Service]

@@ -2,11 +2,8 @@ package api
 
 import (
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
-	"net/http"
 	"reflect"
 	"sync"
 	"sync/atomic"
@@ -15,7 +12,7 @@ import (
 	"github.com/numen-network/numen-pool/config"
 )
 
-// originSet is the allow-list shared by CORS and the admin login, swapped as
+// originSet is the CORS allow-list, swapped as
 // a whole on reload.
 type originSet struct {
 	m atomic.Pointer[map[string]bool]
@@ -43,26 +40,12 @@ type hashrate struct {
 // ReloadReport describes one configuration reload attempt.
 type ReloadReport struct {
 	At              time.Time `json:"at"`
-	Trigger         string    `json:"trigger"`         // "signal", "admin" or "settings"
-	Actor           string    `json:"actor,omitempty"` // administrator and address, for console changes
+	Trigger         string    `json:"trigger"`         // "signal" or "settings"
+	Actor           string    `json:"actor,omitempty"` // local operator for console changes
 	OK              bool      `json:"ok"`
 	RestartRequired bool      `json:"restartRequired,omitempty"`
 	Changes         []string  `json:"changes"`
 	Errors          []string  `json:"errors"`
-}
-
-// Reloader is implemented by the pool: it re-reads the configuration file and
-// applies what can change at runtime.
-type Reloader interface {
-	Reload(trigger, actor string) ReloadReport
-	LastReload() *ReloadReport
-}
-
-// SettingsEditor is implemented by the pool: it edits the reloadable part of
-// config.json and applies it as one change.
-type SettingsEditor interface {
-	SettingsJSON() (interface{}, error)
-	UpdateSettingsJSON(version string, settings json.RawMessage, actor string) (ReloadReport, error)
 }
 
 var (
@@ -72,99 +55,18 @@ var (
 	ErrSettingsInvalid = errors.New("invalid settings")
 )
 
-// actor names the administrator behind a console action, for logs and audit.
-func actor(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	return adminUser(r) + "@" + host
-}
-
-// SetReloader enables the admin reload endpoints.
-func (s *Server) SetReloader(r Reloader) {
-	s.reloadMu.Lock()
-	defer s.reloadMu.Unlock()
-	s.reloader = r
-}
-
-func (s *Server) currentReloader() Reloader {
-	s.reloadMu.Lock()
-	defer s.reloadMu.Unlock()
-	return s.reloader
-}
-
-// reloadFunc serves GET (last result) and POST (reload now) on
-// /admin-api/reload. Only reachable through an admin session; POST also needs
-// the CSRF token (enforced by adminAuth.handle).
-func (s *Server) reloadFunc(w http.ResponseWriter, r *http.Request) {
-	reloader := s.currentReloader()
-	if reloader == nil {
-		apiError(w, http.StatusNotImplemented, "reload_unavailable", "Configuration reload is not available on this server.")
-		return
-	}
-	if r.Method == http.MethodPost {
-		jsonResponse(w, http.StatusOK, reloader.Reload("admin", actor(r)))
-		return
-	}
-	jsonResponse(w, http.StatusOK, map[string]interface{}{"last": reloader.LastReload()})
-}
-
-// settingsFunc serves GET (editable settings + version) and PUT (write and
-// apply) on /admin-api/settings.
-func (s *Server) settingsFunc(w http.ResponseWriter, r *http.Request) {
-	editor, ok := s.currentReloader().(SettingsEditor)
-	if !ok {
-		apiError(w, http.StatusNotImplemented, "reload_unavailable", "Configuration reload is not available on this server.")
-		return
-	}
-	if r.Method != http.MethodPut {
-		doc, err := editor.SettingsJSON()
-		if err != nil {
-			apiError(w, http.StatusInternalServerError, "settings_unavailable", err.Error())
-			return
-		}
-		jsonResponse(w, http.StatusOK, doc)
-		return
-	}
-	var body struct {
-		Version  string          `json:"version"`
-		Settings json.RawMessage `json:"settings"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil || body.Version == "" || len(body.Settings) == 0 {
-		apiError(w, http.StatusBadRequest, "settings_invalid", "Send {\"version\": ..., \"settings\": {...}}.")
-		return
-	}
-	report, err := editor.UpdateSettingsJSON(body.Version, body.Settings, actor(r))
-	switch {
-	case errors.Is(err, ErrSettingsConflict):
-		apiError(w, http.StatusConflict, "settings_conflict", "config.json changed since it was loaded; reload the settings and apply your change again.")
-	case errors.Is(err, ErrSettingsInvalid):
-		apiError(w, http.StatusBadRequest, "settings_invalid", err.Error())
-	case err != nil:
-		apiError(w, http.StatusInternalServerError, "settings_unavailable", err.Error())
-	case !report.OK:
-		// Nothing was written or applied.
-		jsonResponse(w, http.StatusUnprocessableEntity, report)
-	default:
-		jsonResponse(w, http.StatusOK, report)
-	}
-}
-
 // PreparedAPI is a validated API settings change.
 type PreparedAPI struct {
-	s         *Server
-	next      *config.APIOptions
-	origins   map[string]bool
-	admin     *adminAuth
-	adminOpts *config.AdminOptions
-	adminNew  bool
-	cert      *tls.Certificate
-	changes   []string
+	s       *Server
+	next    *config.APIOptions
+	origins map[string]bool
+
+	cert    *tls.Certificate
+	changes []string
 }
 
 // PrepareAPI validates the reloadable API settings in next: allowed origins,
-// administrator login, hashesPerDifficulty and the TLS certificate (re-read so
+// hashesPerDifficulty and the TLS certificate (re-read so
 // renewals apply). host, port and enabling/disabling TLS need a restart and are
 // rejected by the caller before this point.
 func (s *Server) PrepareAPI(next *config.APIOptions) (*PreparedAPI, error) {
@@ -175,22 +77,12 @@ func (s *Server) PrepareAPI(next *config.APIOptions) (*PreparedAPI, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &PreparedAPI{s: s, next: next, origins: origins, adminOpts: next.Admin}
+	p := &PreparedAPI{s: s, next: next, origins: origins}
 	if next.HashesPerDifficulty < 0 {
 		return nil, errors.New("api.hashesPerDifficulty must not be negative")
 	}
 	if !reflect.DeepEqual(origins, s.origins.get()) {
 		p.changes = append(p.changes, "api.allowedOrigins")
-	}
-	if !reflect.DeepEqual(next.Admin, s.adminOpts) {
-		// Rebuilding the login invalidates every session, so only do it when
-		// the administrator settings actually changed.
-		admin, err := newAdminAuth(next.Admin, s.origins)
-		if err != nil {
-			return nil, err
-		}
-		p.admin, p.adminNew = admin, true
-		p.changes = append(p.changes, "api.admin (all administrator sessions signed out)")
 	}
 	if next.HashesPerDifficulty != s.apiConfig().HashesPerDifficulty {
 		p.changes = append(p.changes, "api.hashesPerDifficulty")
@@ -209,10 +101,6 @@ func (s *Server) PrepareAPI(next *config.APIOptions) (*PreparedAPI, error) {
 func (p *PreparedAPI) Commit() []string {
 	s := p.s
 	s.origins.set(p.origins)
-	if p.adminNew {
-		s.adminPtr.Store(p.admin)
-		s.adminOpts = p.adminOpts
-	}
 	if p.cert != nil {
 		s.certs.Set(p.cert)
 	}
@@ -235,22 +123,20 @@ func (s *Server) UpdatePorts(ports map[int]*config.PortOptions) {
 
 // reloadState groups the fields that a reload replaces.
 type reloadState struct {
-	reloadMu  sync.Mutex
-	reloader  Reloader
-	origins   *originSet
-	adminPtr  atomic.Pointer[adminAuth]
-	adminOpts *config.AdminOptions
-	conf      atomic.Pointer[map[string]interface{}]
-	rate      atomic.Pointer[hashrate]
-	apiConf   atomic.Pointer[config.APIOptions]
-	certs     *config.CertificateHolder
+	reloadMu sync.Mutex
+
+	origins *originSet
+
+	conf    atomic.Pointer[map[string]interface{}]
+	rate    atomic.Pointer[hashrate]
+	apiConf atomic.Pointer[config.APIOptions]
+	certs   *config.CertificateHolder
 
 	// engine-declared work per difficulty, before any config override
 	basePerDiff float64
 	baseUnit    string
 }
 
-func (s *Server) admin() *adminAuth                    { return s.adminPtr.Load() }
 func (s *Server) apiConfig() *config.APIOptions        { return s.apiConf.Load() }
 func (s *Server) publicConfig() map[string]interface{} { return *s.conf.Load() }
 
@@ -266,29 +152,4 @@ func (s *Server) applyHashrate() {
 		h.unit = "H/s"
 	}
 	s.rate.Store(&h)
-}
-
-// Discard only a version-matched unapplied draft; active config and ledger are untouched.
-func (s *Server) discardSettingsFunc(w http.ResponseWriter, r *http.Request) {
-	editor, ok := s.currentReloader().(interface{ DiscardPendingSettings(string, string) error })
-	if !ok {
-		apiError(w, 501, "settings_unavailable", "Pending settings unavailable")
-		return
-	}
-	var body struct {
-		Version string `json:"version"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || body.Version == "" {
-		apiError(w, 400, "settings_invalid", "Draft version required")
-		return
-	}
-	if err := editor.DiscardPendingSettings(body.Version, actor(r)); err != nil {
-		if errors.Is(err, ErrSettingsConflict) {
-			apiError(w, 409, "settings_conflict", "Reload settings before discarding.")
-			return
-		}
-		apiError(w, 400, "settings_invalid", err.Error())
-		return
-	}
-	jsonResponse(w, 200, map[string]bool{"ok": true})
 }

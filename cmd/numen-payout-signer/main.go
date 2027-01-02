@@ -363,7 +363,7 @@ func serve(keyPath, socket, genesis, limit, daily, state, expected string, share
 			http.Error(w, "trailing input", 400)
 			return
 		}
-		total, err := req.ValidateNew()
+		total, err := req.Validate()
 		if err != nil || req.Genesis != genesis || req.Sender != addr || total.Cmp(max) > 0 {
 			http.Error(w, "signing policy rejected", 403)
 			return

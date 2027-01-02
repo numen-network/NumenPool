@@ -1,3 +1,5 @@
+> **Directory-only instructions for v1.0.0.** For the 10400/2 upgrade, follow [v1.0.1](docs/VERSION-1.0.1.md) and upgrade the pool and signer together.
+
 # Numen mining pool directory
 
 This update presents the public, read-only directory as compact responsive cards in the existing Go API
@@ -18,7 +20,7 @@ name 3DPool; the dashboard uses synthetic data and does not mine or pay.
 - `/` — pool directory, with your configured local pool first.
 - `/dashboard/` — existing pool dashboard.
 - `/api`, `/api/` — existing JSON API index (previously also served at `/`).
-- `/admin` — existing administration interface.
+- Former web management routes return 404.
 
 Pool links and reward methods are maintained in
 `api/directory/index.html`. The directory presents all pools neutrally and
@@ -82,10 +84,10 @@ go build -o bin/numen-pool.new ./cmd/numen-pool
    TLS, firewall, auth and all other service settings unchanged.
 6. Visit `https://pool.numen-network.org/` and
    `https://pool.numen-network.org/dashboard/`. Confirm the directory shows
-   3DPool first, the dashboard loads and admin authentication still works.
+   3DPool first, the dashboard loads and retired management paths return 404.
 
 ## Verification commands
 
 On a Go-equipped installation use `go test -count=1 ./api` to exercise the
 new routes, pool order and links, escaping, HTTP methods, and unchanged
-JSON/admin/dashboard routes.
+JSON/dashboard routes.

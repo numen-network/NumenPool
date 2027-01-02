@@ -17,7 +17,6 @@ type connectedRow struct {
 	Hashrate     float64 `json:"hashrate"`
 	Since        int64   `json:"since"`
 	Reward       string  `json:"rewardAtomic,omitempty"`
-	wallet       string
 	rewardNumber *big.Int
 }
 
@@ -90,10 +89,6 @@ func (s *Server) RegisterConnectedModes(active func() map[string]map[string]int6
 				rows:             make([]connectedRow, 0, len(wallets)),
 			}
 			for _, wallet := range wallets {
-				label := wallet
-				if len(label) > 14 {
-					label = label[:7] + "…" + label[len(label)-6:]
-				}
 				reward := ""
 				if earned != nil {
 					reward = earned[mode][wallet]
@@ -102,7 +97,7 @@ func (s *Server) RegisterConnectedModes(active func() map[string]map[string]int6
 					}
 				}
 				rewardNumber, _ := new(big.Int).SetString(reward, 10)
-				g.rows = append(g.rows, connectedRow{Miner: label, Hashrate: rates[wallet] * h.perDiff, Since: a[mode][wallet], Reward: reward, wallet: wallet, rewardNumber: rewardNumber})
+				g.rows = append(g.rows, connectedRow{Miner: wallet, Hashrate: rates[wallet] * h.perDiff, Since: a[mode][wallet], Reward: reward, rewardNumber: rewardNumber})
 			}
 			result.groups[mode] = g
 		}
@@ -159,9 +154,7 @@ func connectedPage(snap *connectedSnapshot, mode, field, order, search string, p
 	g := snap.groups[mode]
 	rows := make([]connectedRow, 0, len(g.rows))
 	for _, row := range g.rows {
-		// Search the visible masked address, or an exact complete wallet.
-		// Never match an unexposed substring of the complete wallet.
-		if search == "" || row.wallet == search || strings.Contains(row.Miner, search) {
+		if search == "" || strings.Contains(row.Miner, search) {
 			rows = append(rows, row)
 		}
 	}
@@ -194,7 +187,7 @@ func connectedPage(snap *connectedSnapshot, mode, field, order, search string, p
 			}
 		}
 		if cmp == 0 {
-			return a.wallet < b.wallet
+			return a.Miner < b.Miner
 		}
 		if order == "asc" {
 			return cmp < 0

@@ -1,12 +1,11 @@
 package pool
 
 import (
-	"github.com/numen-network/numen-pool/config"
 	"testing"
 )
 
-func TestCompromisedAdminCannotChangeProtectedSettings(t *testing.T) {
-	old := &Settings{Installation: &InstallationSettings{Wallet: "old", RPC: "http://127.0.0.1:9944", Journal: "/safe", Daily: "10", MaxBatch: "5", Reserve: "1", PoolFee: 100, Minimum: "1", Interval: 600}, API: APISettings{Admin: &config.AdminOptions{Username: "admin"}}}
+func TestStagedSettingsCannotChangeProtectedSettings(t *testing.T) {
+	old := &Settings{Installation: &InstallationSettings{Wallet: "old", RPC: "http://127.0.0.1:9944", Journal: "/safe", Daily: "10", MaxBatch: "5", Reserve: "1", PoolFee: 100, Minimum: "1", Interval: 600}}
 	for name, change := range map[string]func(*Settings){
 		"wallet":   func(n *Settings) { n.Installation.Wallet = "attacker" },
 		"journal":  func(n *Settings) { n.Installation.Journal = "/elsewhere" },
@@ -16,14 +15,14 @@ func TestCompromisedAdminCannotChangeProtectedSettings(t *testing.T) {
 		"fee":      func(n *Settings) { n.Installation.PoolFee = 9999 },
 		"reserve":  func(n *Settings) { n.Installation.Reserve = "0" },
 		"interval": func(n *Settings) { n.Installation.Interval = 300 },
-		"auth":     func(n *Settings) { n.API.Admin = &config.AdminOptions{Username: "attacker"} },
+		"origins":  func(n *Settings) { n.API.AllowedOrigins = []string{"https://unexpected.test"} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			n := *old
 			i := *old.Installation
 			n.Installation = &i
 			change(&n)
-			if guardWebSettings(old, &n) == nil {
+			if guardStagedSettings(old, &n) == nil {
 				t.Fatal("protected change accepted")
 			}
 		})
@@ -33,7 +32,7 @@ func TestCompromisedAdminCannotChangeProtectedSettings(t *testing.T) {
 	n.Installation = &i
 	i.Minimum = "2"
 	i.Interval = 600
-	if err := guardWebSettings(old, &n); err != nil {
+	if err := guardStagedSettings(old, &n); err != nil {
 		t.Fatal(err)
 	}
 }

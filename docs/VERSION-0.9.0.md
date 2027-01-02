@@ -1,3 +1,5 @@
+> Historical release documentation. The web management interface and its setup commands were removed in v2.0.0; see the current README for terminal management.
+
 # Numen Pool 0.9.0
 
 ## Operator workflow

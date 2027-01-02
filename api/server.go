@@ -19,7 +19,6 @@ var log = logging.Logger("api")
 
 type Server struct {
 	*mux.Router
-	adminRouter *mux.Router
 
 	storage *storage.DB
 
@@ -46,7 +45,7 @@ func NewAPIServer(options *config.Options, storage *storage.DB) *Server {
 	return s
 }
 
-// NewServer validates API authentication, CORS and TLS before serving.
+// NewServer validates CORS and TLS before serving.
 func NewServer(options *config.Options, storage *storage.DB) (*Server, error) {
 	if options == nil || options.API == nil {
 		return nil, errors.New("api configuration is required")
@@ -56,10 +55,6 @@ func NewServer(options *config.Options, storage *storage.DB) (*Server, error) {
 		return nil, err
 	}
 	originSet := newOriginSet(origins)
-	admin, err := newAdminAuth(options.API.Admin, originSet)
-	if err != nil {
-		return nil, err
-	}
 	var certs *config.CertificateHolder
 	if options.API.TLS != nil {
 		if certs, err = config.NewCertificateHolder(options.API.TLS); err != nil {
@@ -73,22 +68,12 @@ func NewServer(options *config.Options, storage *storage.DB) (*Server, error) {
 		availablePaths: make([]string, 0),
 	}
 	s.origins = originSet
-	s.adminPtr.Store(admin)
-	s.adminOpts = options.API.Admin
 	s.apiConf.Store(options.API)
 	s.certs = certs
 	s.basePerDiff, s.baseUnit = 1, "H/s"
 	s.applyHashrate()
 
 	s.ConvertConf(options)
-
-	// Admin-only routes; everything else falls through to the public API.
-	s.adminRouter = mux.NewRouter()
-	s.adminRouter.HandleFunc("/reload", s.reloadFunc).Methods(http.MethodGet, http.MethodHead, http.MethodPost)
-	s.adminRouter.HandleFunc("/settings", s.settingsFunc).Methods(http.MethodGet, http.MethodHead, http.MethodPut)
-	s.adminRouter.HandleFunc("/settings/discard", s.discardSettingsFunc).Methods(http.MethodPost)
-	s.adminRouter.NotFoundHandler = s.Router
-	s.adminRouter.MethodNotAllowedHandler = s.Router
 
 	s.RegisterFunc("/", s.indexFunc)
 
@@ -184,7 +169,7 @@ func (s *Server) RegisterPaymentStatus(status func() (interface{}, error)) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(full.view(isAdmin(r), r.URL.Query().Get("address")))
+		_ = json.NewEncoder(w).Encode(full.view(r.URL.Query().Get("address")))
 	})
 }
 
@@ -255,7 +240,7 @@ type PoolInfo struct {
 	ShareStats            *storage.ShareStats  `json:"shareStats,omitempty"`
 	ShareStats10Min       *storage.ShareStats  `json:"shareStats10min,omitempty"`
 	Network               *engine.NetworkStats `json:"network,omitempty"`
-	// Only returned to authenticated administrators.
+	// Internal miner index; omitted from public responses.
 	Miners []string `json:"miners,omitempty"`
 }
 
@@ -346,7 +331,7 @@ func (s *Server) poolFunc(w http.ResponseWriter, r *http.Request) {
 		miner.Network = &snapshot
 	}
 	w.Header().Set("Content-Type", "application/json")
-	raw, err := json.Marshal(miner.view(isAdmin(r)))
+	raw, err := json.Marshal(miner.view())
 	if err != nil {
 		log.Error(err)
 		apiError(w, http.StatusServiceUnavailable, "stats_unavailable", "Statistics are temporarily unavailable.")

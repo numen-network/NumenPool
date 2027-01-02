@@ -77,6 +77,8 @@
     },
     "payouts": {
       "enabled": false,
+      "dailyPayoutEnabled": false,
+      "dailyMinimumPayoutAtomic": "100000000000000000",
       "confirmGenesis": "",
       "signerSocket": "",
       "maxBatchRecipients": 16,

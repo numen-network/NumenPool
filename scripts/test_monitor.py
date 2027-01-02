@@ -29,6 +29,7 @@ class Monitoring(unittest.TestCase):
             200,
             lambda url: {
                 "runtimeStatus": "ready",
+                "runtimeTransactionVersion": 2,
                 "runtimeCheckedAt": 190,
                 "payoutCallReady": True,
                 "payoutStatus": "degraded",
@@ -38,6 +39,7 @@ class Monitoring(unittest.TestCase):
             },
         )
         self.assertEqual(issues, {"payout_review", "worker_offline_1"})
+        self.assertEqual(values["runtime_transaction_version"], 2)
         self.assertNotIn("test", str(values))
 
 

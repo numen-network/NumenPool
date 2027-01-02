@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -10,16 +11,13 @@ import (
 
 func TestPoolViewHidesMinerIndexFromPublic(t *testing.T) {
 	info := PoolInfo{Miners: []string{"alice", "bob"}}
-	public := info.view(false)
+	public := info.view()
 	if public.Miners != nil || public.MinerCount != 2 {
 		t.Fatalf("public pool view: %+v", public)
 	}
 	raw, _ := json.Marshal(public)
 	if strings.Contains(string(raw), "alice") || strings.Contains(string(raw), `"miners"`) {
 		t.Fatalf("miner index leaked: %s", raw)
-	}
-	if admin := info.view(true); len(admin.Miners) != 2 || admin.MinerCount != 2 {
-		t.Fatalf("admin pool view: %+v", admin)
 	}
 }
 
@@ -93,16 +91,16 @@ func TestPublicPaymentsOnlyRevealTheRequestedAddress(t *testing.T) {
 	}
 }
 
-func TestAdminPaymentsAndPoolKeepFullData(t *testing.T) {
+func TestRetiredCredentialsCannotExposeLedger(t *testing.T) {
 	s := testServer(t)
 	s.RegisterPaymentStatus(func() (interface{}, error) { return ledger(), nil })
-	if w := call(s, "GET", "/admin-api/payments", "", nil, ""); w.Code != 401 {
-		t.Fatalf("admin ledger without session: %d", w.Code)
+	cookie := &http.Cookie{Name: "numen_admin_session", Value: "retired"}
+	if w := call(s, "GET", "/admin-api/payments", "", cookie, "obsolete"); w.Code != 404 {
+		t.Fatalf("retired ledger: %d", w.Code)
 	}
-	cookie, _ := login(t, s, nil)
-	p := decodePayments(t, call(s, "GET", "/admin-api/payments", "", cookie, "").Body.String())
-	if len(p.Balances) != 2 || len(p.Paid) != 2 || len(p.Pending.Outputs) != 2 || !strings.Contains(p.Fault, "refused") {
-		t.Fatalf("admin view lost data: %+v", p)
+	w := call(s, "GET", "/api/payments", "", cookie, "obsolete")
+	if w.Code != 200 || strings.Contains(w.Body.String(), "alice") || strings.Contains(w.Body.String(), "bob") || strings.Contains(w.Body.String(), "10.0.0.5") {
+		t.Fatal(w.Body.String())
 	}
 }
 

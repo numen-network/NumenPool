@@ -109,7 +109,7 @@ func (r rpcClient) callOnce(ctx context.Context, method string, params []any, re
 	req.Header.Set("Content-Type", "application/json")
 	res, err := r.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s: %w", method, err)
+		return fmt.Errorf("%s: transport unavailable", method)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
@@ -128,7 +128,7 @@ func (r rpcClient) callOnce(ctx context.Context, method string, params []any, re
 		return err
 	}
 	if reply.ID != 1 || (len(reply.Error) > 0 && string(reply.Error) != "null") || len(reply.Result) == 0 || string(reply.Result) == "null" {
-		return fmt.Errorf("%s: missing result or RPC error %s", method, reply.Error)
+		return fmt.Errorf("%s: missing result or RPC error", method)
 	}
 	return json.Unmarshal(reply.Result, result)
 }

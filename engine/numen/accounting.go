@@ -37,6 +37,7 @@ type rewardAllocation struct {
 	AmountAtomic string `json:"amountAtomic"`
 }
 type rewardRecord struct {
+	FeeRule         uint8              `json:"feeRule,omitempty"`
 	FoundAt         int64              `json:"foundAt,omitempty"`
 	SubsidyAtomic   string             `json:"subsidyAtomic,omitempty"`
 	NativeFeeAtomic string             `json:"nativeFeeAtomic,omitempty"`
@@ -63,21 +64,23 @@ func (s *rewardLedger) minimumFor(addr string) *big.Int {
 }
 
 type rewardLedger struct {
-	minimums       map[string]*big.Int
-	payouts        *payoutLedger
-	policies       map[string]distributionPolicy
-	modeIDs        map[string]string
-	probe          rewardProbe
-	mu             sync.Mutex
-	dir, policyID  string
-	legacyPolicyID string
-	policy         distributionPolicy
-	minimum        *big.Int
-	records        map[string]rewardRecord
-	reviewed       map[string]string
-	status         string
-	checkedAt      int64
-	cursor         int
+	insight                         earningsIndex
+	runtimeChanged, metadataChanged int64
+	minimums                        map[string]*big.Int
+	payouts                         *payoutLedger
+	policies                        map[string]distributionPolicy
+	modeIDs                         map[string]string
+	probe                           rewardProbe
+	mu                              sync.Mutex
+	dir, policyID                   string
+	legacyPolicyID                  string
+	policy                          distributionPolicy
+	minimum                         *big.Int
+	records                         map[string]rewardRecord
+	reviewed                        map[string]string
+	status                          string
+	checkedAt                       int64
+	cursor                          int
 }
 
 func amount(s string, bits int) (*big.Int, error) {
@@ -239,10 +242,20 @@ func openRewardLedger(dir, genesis, address string, opts *config.NumenAccounting
 			return nil, err
 		}
 		evidenceDir := strings.TrimSuffix(dir, ".accounting") + ".evidence"
-		proof, evHash, err := s.readRewardProof(c, evidenceDir, blocks.account)
+		proof, evHash, err := s.readRewardProof(c, evidenceDir, blocks.account, rec.FeeRule)
 		if err != nil || evHash != rec.EvidenceHash || proof.metadataHash != rec.MetadataHash || proof.index != rec.EventIndex || !matchesRewardProof(proof, rec) {
 			return nil, errors.New("reward ledger does not match durable chain evidence")
 		}
+		if rec.FeeRule == 0 && rec.FeeReview > 0 && rec.SubsidyAtomic != "" {
+			updated, h, err := s.readRewardProof(c, evidenceDir, blocks.account, feeRuleZeroTip)
+			if err != nil || h != rec.EvidenceHash || s.insight.compare(proof, updated) != nil {
+				return nil, errors.New("historical fee comparison failed")
+			}
+		} else {
+			s.insight.unresolved += rec.FeeReview
+		}
+		policy, _ := s.policyFor(rec.PolicyID)
+		s.insight.index(rec, policy.Mode, c.Worker, time.Now().Unix())
 		s.records[rec.BlockHash] = rec
 	}
 	s.payouts, err = openPayoutLedger(s)
@@ -566,7 +579,7 @@ func allocate(gross *big.Int, bps uint32, weights map[string]*big.Int, total *bi
 	}
 	return fee, out, nil
 }
-func (s *rewardLedger) readRewardProof(c blockRecord, evidenceDirectory string, account []byte) (depositEvidence, string, error) {
+func (s *rewardLedger) readRewardProof(c blockRecord, evidenceDirectory string, account []byte, rule uint8) (depositEvidence, string, error) {
 	var empty depositEvidence
 	name, ok := decode32(c.Hash)
 	if !ok {
@@ -603,7 +616,7 @@ func (s *rewardLedger) readRewardProof(c blockRecord, evidenceDirectory string, 
 		return empty, "", err
 	}
 	deposit.metadataHash = ev.MetadataHash
-	deposit.nativeFees, deposit.feeReview, err = verifiedNativeFees(meta, events, account)
+	deposit.nativeFees, deposit.feeReview, err = nativeFeesByRule(meta, events, account, rule)
 	if err != nil {
 		return empty, "", err
 	}
@@ -612,7 +625,7 @@ func (s *rewardLedger) readRewardProof(c blockRecord, evidenceDirectory string, 
 }
 func (s *rewardLedger) prepare(c blockRecord, evidenceDirectory, journal string, account []byte) (rewardRecord, error) {
 	var empty rewardRecord
-	deposit, evHash, err := s.readRewardProof(c, evidenceDirectory, account)
+	deposit, evHash, err := s.readRewardProof(c, evidenceDirectory, account, feeRuleZeroTip)
 	if err != nil {
 		return empty, err
 	}
@@ -629,7 +642,7 @@ func (s *rewardLedger) prepare(c blockRecord, evidenceDirectory, journal string,
 	if err != nil {
 		return empty, err
 	}
-	rec := rewardRecord{PolicyID: s.candidatePolicy(c), CandidateID: c.ID, BlockHash: c.Hash, Height: c.Height, MetadataHash: deposit.metadataHash, EvidenceHash: evHash, EventIndex: deposit.index, RewardAtomic: gross.String(), FeeAtomic: fee.String(), WindowWork: work.String(), TargetWork: target.String(), Allocations: parts, SubsidyAtomic: deposit.amount.String(), NativeFeeAtomic: deposit.nativeFees.String(), FeeReview: deposit.feeReview}
+	rec := rewardRecord{FeeRule: feeRuleZeroTip, PolicyID: s.candidatePolicy(c), CandidateID: c.ID, BlockHash: c.Hash, Height: c.Height, MetadataHash: deposit.metadataHash, EvidenceHash: evHash, EventIndex: deposit.index, RewardAtomic: gross.String(), FeeAtomic: fee.String(), WindowWork: work.String(), TargetWork: target.String(), Allocations: parts, SubsidyAtomic: deposit.amount.String(), NativeFeeAtomic: deposit.nativeFees.String(), FeeReview: deposit.feeReview}
 	if err := s.validate(rec); err != nil {
 		return empty, err
 	}
@@ -699,6 +712,8 @@ func (e *Engine) reconcileAccounting() {
 			s.records[c.Hash] = rec
 			delete(s.reviewed, c.Hash)
 			policy, _ := s.policyFor(rec.PolicyID)
+			s.insight.index(rec, policy.Mode, c.Worker, time.Now().Unix())
+			s.insight.unresolved += rec.FeeReview
 			log.Infof("Numen reward ledger: height=%d mode=%s reward=%s atomic fee=%s atomic allocations=%d; credited, not yet paid", c.Height, config.NormalizePoolMode(policy.Mode), rec.RewardAtomic, rec.FeeAtomic, len(rec.Allocations))
 		}
 		s.mu.Unlock()
@@ -808,12 +823,24 @@ func (e *Engine) AccountingStatus() engine.AccountingStats {
 	e.blocks.mu.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, _, gross, fee := s.sumsLocked()
+	allCredits, _, gross, fee := s.sumsLocked()
+	now := time.Now().Unix()
+	var windows [3]big.Int
+	var undatedRevenue, invalidRevenue bool
 	poolFee, soloFee, unknownFee := new(big.Int), new(big.Int), new(big.Int)
 	for _, rec := range s.records {
 		n, err := amount(rec.FeeAtomic, 128)
 		if err != nil {
+			invalidRevenue = true
 			continue
+		}
+		if rec.FoundAt <= 0 || rec.FoundAt > now {
+			undatedRevenue = true
+		}
+		for i, days := range []int64{1, 7, 30} {
+			if age := now - rec.FoundAt; rec.FoundAt > 0 && age >= 0 && age < days*86400 {
+				windows[i].Add(&windows[i], n)
+			}
 		}
 		p, ok := s.policyFor(rec.PolicyID)
 		switch {
@@ -825,7 +852,7 @@ func (e *Engine) AccountingStatus() engine.AccountingStats {
 			unknownFee.Add(unknownFee, n)
 		}
 	}
-	balances, paid, held := s.availableLocked()
+	balances, paid, held := s.subtractDebitsLocked(allCredits)
 	modeEligible, modeErr := s.eligibleByModeLocked(time.Now().Unix())
 	eligible, paidSum, heldSum, outstanding, selfCredit := new(big.Int), new(big.Int), new(big.Int), new(big.Int), new(big.Int)
 	n := 0
@@ -885,7 +912,12 @@ func (e *Engine) AccountingStatus() engine.AccountingStats {
 	if e.mixedModes {
 		mode = "mixed"
 	}
-	return engine.AccountingStats{PayoutActualFeeAtomic: actualFees, PayoutFeeKnownBatches: knownFees, PayoutFeeMissingBatches: missingFees, PoolFeeAtomic: poolFee.String(), SoloFeeAtomic: soloFee.String(), UnclassifiedFeeAtomic: unknownFee.String(), Status: s.status, Mode: mode, FeeBPS: s.policy.FeeBPS, POOLMultiplier: s.policy.POOLMultiplier, MinimumPayoutAtomic: s.minimum.String(), AccountedBlocks: len(s.records), ReviewBlocks: len(s.reviewed), PendingBlocks: max(0, finalized-len(s.records)-len(s.reviewed)), RewardAtomic: gross.String(), FeeAtomic: fee.String(), AllocatedAtomic: new(big.Int).Sub(gross, fee).String(), EligibleAtomic: eligible.String(), EligibleMiners: n, PaidAtomic: paidSum.String(), RuntimeStatus: s.probe.Status, RuntimeProbeStage: s.probe.Stage, PayoutSchemaStatus: s.probe.PayoutSchemaStatus, RuntimeSpecVersion: s.probe.Spec, MetadataVersion: s.probe.MetadataVersion, SampleHeight: s.probe.Height, SampleRewardAtomic: s.probe.RewardAtomic, SampleNativeFeeAtomic: s.probe.SampleNativeFeeAtomic, SampleFeeReview: s.probe.SampleFeeReview, PayoutCallReady: s.probe.PayoutCallReady, RuntimeCheckedAt: s.probe.UpdatedAt, AutoPaymentEnabled: enabled, UpdatedAt: s.checkedAt, SubsidyAtomic: sub.String(), NativeFeeAtomic: native.String(), FeeReviewEvents: feeReview, PayoutStatus: pstatus, PendingPaymentAtomic: heldSum.String(), OutstandingAtomic: outstanding.String(), SelfCreditAtomic: selfCredit.String(), FinalizedPayments: paidBatches, PendingPaymentBatches: pendingBatches}
+	daily := ""
+	if s.payouts != nil && s.payouts.dailyMinimum != nil {
+		daily = s.payouts.dailyMinimum.String()
+	}
+	profit := profitLossPeriods(now, &windows, fee, s.payouts, !invalidRevenue && s.payouts != nil && missingFees == 0 && knownFees == paidBatches && s.insight.unresolved == 0 && len(s.reviewed) == 0 && finalized <= len(s.records) && s.status != "degraded" && s.status != "review", undatedRevenue)
+	return engine.AccountingStats{ProfitLoss: profit, DailyPayoutEnabled: enabled && daily != "", DailyMinimumPayoutAtomic: daily, Commission24: windows[0].String(), Commission7: windows[1].String(), Commission30: windows[2].String(), HistoricalDifference: s.insight.historic.String(), RemainingFeeReviews: s.insight.unresolved, RuntimeChangedAt: s.runtimeChanged, MetadataChangedAt: s.metadataChanged, ProbeStale: s.probe.stale(now), PayoutActualFeeAtomic: actualFees, PayoutFeeKnownBatches: knownFees, PayoutFeeMissingBatches: missingFees, PoolFeeAtomic: poolFee.String(), SoloFeeAtomic: soloFee.String(), UnclassifiedFeeAtomic: unknownFee.String(), Status: s.status, Mode: mode, FeeBPS: s.policy.FeeBPS, POOLMultiplier: s.policy.POOLMultiplier, MinimumPayoutAtomic: s.minimum.String(), AccountedBlocks: len(s.records), ReviewBlocks: len(s.reviewed), PendingBlocks: max(0, finalized-len(s.records)-len(s.reviewed)), RewardAtomic: gross.String(), FeeAtomic: fee.String(), AllocatedAtomic: new(big.Int).Sub(gross, fee).String(), EligibleAtomic: eligible.String(), EligibleMiners: n, PaidAtomic: paidSum.String(), RuntimeStatus: s.probe.Status, RuntimeProbeStage: s.probe.Stage, PayoutSchemaStatus: s.probe.PayoutSchemaStatus, RuntimeSpecVersion: s.probe.Spec, RuntimeTransactionVersion: s.probe.TransactionVersion, MetadataVersion: s.probe.MetadataVersion, SampleHeight: s.probe.Height, SampleRewardAtomic: s.probe.RewardAtomic, SampleNativeFeeAtomic: s.probe.SampleNativeFeeAtomic, SampleFeeReview: s.probe.SampleFeeReview, PayoutCallReady: s.probe.PayoutCallReady, RuntimeCheckedAt: s.probe.UpdatedAt, AutoPaymentEnabled: enabled, UpdatedAt: s.checkedAt, SubsidyAtomic: sub.String(), NativeFeeAtomic: native.String(), FeeReviewEvents: feeReview, PayoutStatus: pstatus, PendingPaymentAtomic: heldSum.String(), OutstandingAtomic: outstanding.String(), SelfCreditAtomic: selfCredit.String(), FinalizedPayments: paidBatches, PendingPaymentBatches: pendingBatches}
 
 }
 func (e *Engine) MinerAccounting(address string) (engine.MinerAccounting, error) {
@@ -899,20 +931,25 @@ func (e *Engine) MinerAccounting(address string) (engine.MinerAccounting, error)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.insight.view(address, time.Now().Unix(), &out)
 	out.MinimumPayoutAtomic = s.minimumFor(address).String()
+	if p := s.payouts; p != nil && p.enabled && p.dailyMinimum != nil {
+		out.DailyPayoutEnabled = true
+		out.DailyMinimumPayoutAtomic = p.dailyFor(s, address).String()
+	}
 	out.Status = s.status
 	gross, counts, _, _ := s.sumsLocked()
-	balances, paid, held := s.availableLocked()
 	if b := gross[address]; b != nil {
 		out.AccountedAtomic = b.String()
 		out.Blocks = counts[address]
 	}
+	balances, paid, held := s.subtractDebitsLocked(gross)
 	if b := balances[address]; b != nil {
 		if address == s.policy.RewardAddress {
 			out.SelfCreditAtomic = b.String()
 		} else {
 			out.OutstandingAtomic = b.String()
-			if eligible, err := s.eligibleByModeLocked(time.Now().Unix()); err != nil {
+			if eligible, err := s.eligibility(time.Now().Unix(), &out); err != nil {
 				out.Status = "review"
 			} else if v := eligible[address]; v != nil {
 				out.EligibleAtomic = v.String()
@@ -932,7 +969,11 @@ func (e *Engine) MinerAccounting(address string) (engine.MinerAccounting, error)
 			}
 			for _, r := range item.Intent.Request.Recipients {
 				if r.Address == address {
-					out.Payments = append(out.Payments, engine.PaymentView{RewardMode: item.Intent.Mode, AmountAtomic: r.AmountAtomic, TxHash: item.Intent.Hash, BlockHash: item.Progress.FinalizedHash, Height: item.Progress.FinalizedHeight})
+					paidAt := item.Progress.PaidAt
+					if cached, ok := e.publicPayoutTimes.Load(item.Progress.FinalizedHash); paidAt == 0 && ok {
+						paidAt, _ = cached.(int64)
+					}
+					out.Payments = append(out.Payments, engine.PaymentView{PaidAt: paidAt, RewardMode: item.Intent.Mode, AmountAtomic: r.AmountAtomic, TxHash: item.Intent.Hash, BlockHash: item.Progress.FinalizedHash, Height: item.Progress.FinalizedHeight})
 				}
 			}
 		}

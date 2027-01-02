@@ -145,6 +145,12 @@ func validateInstallation(file *config.Options, i *InstallationSettings) error {
 	if min.Cmp(batch) > 0 || daily.Cmp(cap) > 0 || (daily.Sign() > 0 && daily.Cmp(min) < 0) {
 		return errors.New("minimum must fit batch and daily limit; daily maximum 172800 NUMN")
 	}
+	if file.Numen.Payouts != nil && file.Numen.Payouts.DailyPayoutEnabled {
+		threshold, err := numenpayout.Atomic(file.Numen.Payouts.DailyMinimumPayoutAtomic)
+		if err != nil || threshold.Sign() <= 0 || threshold.Cmp(min) > 0 {
+			return errors.New("normal POOL minimum cannot be below the configured daily minimum")
+		}
+	}
 	if len(i.MinerMinimums) > 50000 {
 		return errors.New("too many miner minimum overrides")
 	}

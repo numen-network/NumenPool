@@ -96,6 +96,8 @@ def archive(root, state, rdb, out, recipient, key, config=None):
                 os.fsync(fd)
         os.replace(tag, str(dest) + ".hmac")
         os.replace(enc, dest)
+        if not hmac.compare_digest(mac(dest, key), Path(str(dest) + ".hmac").read_text().strip()):
+            raise ValueError("Backup verification after write failed")
         return dest
 
 

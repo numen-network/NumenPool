@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -33,7 +32,7 @@ func TestConnectedMinersPagination(t *testing.T) {
 	earned := map[string]map[string]string{"pool": {}, "solo": {}}
 	ctx := context.Background()
 	pipeline := db.Pipeline()
-	wallet := func(i int) string { return fmt.Sprintf("nu%05dPRIVATEsegment%06d", i, i) }
+	wallet := func(i int) string { return fmt.Sprintf("nu%05dPublicSegment%06d", i, i) }
 	for mode, count := range map[string]int{"pool": 324, "solo": 87} {
 		for i := 1; i <= count; i++ {
 			id := wallet(i) // Same wallet can be connected in both modes.
@@ -62,9 +61,6 @@ func TestConnectedMinersPagination(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
 		}
-		if strings.Contains(w.Body.String(), "PRIVATEsegment") {
-			t.Fatal("unmasked wallet leaked")
-		}
 		var r connectedResponse
 		if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil {
 			t.Fatal(err)
@@ -89,20 +85,20 @@ func TestConnectedMinersPagination(t *testing.T) {
 		t.Fatalf("solo: %+v", r)
 	}
 	r = get("?mode=pool&sort=reward&order=asc")
-	if r.Rows[0].Miner != "nu00001…000001" {
+	if r.Rows[0].Miner != wallet(1) {
 		t.Fatalf("exact reward sort: %+v", r.Rows[0])
 	}
 	r = get("?mode=pool&sort=connected&order=asc")
-	if r.Rows[0].Miner != "nu00001…000001" {
+	if r.Rows[0].Miner != wallet(1) {
 		t.Fatalf("connection age sort: %+v", r.Rows[0])
 	}
 	r = get("?mode=solo&q=" + wallet(87))
 	if r.Total != 1 || r.Rows[0].Reward != "2" {
 		t.Fatalf("exact wallet filter: %+v", r)
 	}
-	r = get("?q=PRIVATEsegment")
-	if r.Total != 0 || r.Rows == nil {
-		t.Fatalf("hidden substring matched: %+v", r)
+	r = get("?q=PublicSegment")
+	if r.Total != 324 || r.Rows == nil {
+		t.Fatalf("public substring search failed: %+v", r)
 	}
 	r = get("?q=nu00324")
 	if r.Total != 1 || r.Modes["pool"].Count != 324 || r.Page != 1 {

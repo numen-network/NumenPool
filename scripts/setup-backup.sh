@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 umask 077
 [[ $EUID == 0 && $# == 2 && $2 == age1* ]]
 for cmd in age redis-cli redis-check-rdb;do command -v "$cmd" >/dev/null;done

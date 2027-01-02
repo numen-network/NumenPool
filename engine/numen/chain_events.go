@@ -112,6 +112,16 @@ type feeGroup struct {
 // Balances.Deposit events in the same extrinsic match the known runtime rule.
 // Other income (EVM, ambiguous deposits, self-paid/refund cases) is excluded.
 func verifiedNativeFees(metadata, events, account []byte) (*big.Int, int, error) {
+	return nativeFeesByRule(metadata, events, account, feeRuleZeroTip)
+}
+
+// Records without feeRule must replay exactly as originally committed.
+const feeRuleZeroTip uint8 = 1
+
+func nativeFeesByRule(metadata, events, account []byte, rule uint8) (*big.Int, int, error) {
+	if rule != 0 && rule != feeRuleZeroTip {
+		return nil, 0, errors.New("unsupported fee rule")
+	}
 	groups := map[uint32]*feeGroup{}
 	get := func(i uint32) *feeGroup {
 		if groups[i] == nil {
@@ -177,12 +187,17 @@ func verifiedNativeFees(metadata, events, account []byte) (*big.Int, int, error)
 			if g.tip.Sign() > 0 {
 				want = append(want, g.tip)
 			}
-			if len(want) != len(g.deposits) {
+			// Allow only [positive author fee, zero] for a zero-tip extrinsic.
+			observed := g.deposits
+			if rule == feeRuleZeroTip && k.Sign() > 0 && g.tip.Sign() == 0 && len(observed) == 2 && observed[1].Sign() == 0 {
+				observed = observed[:1]
+			}
+			if len(want) != len(observed) {
 				continue
 			}
 			eq := true
 			for i, v := range want {
-				if v.Cmp(g.deposits[i]) != 0 {
+				if v.Cmp(observed[i]) != 0 {
 					eq = false
 					break
 				}

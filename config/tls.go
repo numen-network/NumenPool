@@ -23,8 +23,8 @@ func (to *TLSClientOptions) ToTLSConfig() *tls.Config {
 	}
 
 	return &tls.Config{
-		Certificates:       certs,
-		InsecureSkipVerify: true,
+		Certificates: certs,
+		MinVersion:   tls.VersionTLS12,
 	}
 }
 
@@ -44,7 +44,7 @@ func (to *TLSServerOptions) ToTLSConfig() *tls.Config {
 	}
 
 	return &tls.Config{
-		Certificates: certs,
+		Certificates: certs, MinVersion: tls.VersionTLS12,
 	}
 }
 

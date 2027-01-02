@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Loopback TCP recovery soak only: no wallet, signer, real mining or funds.
 set -euo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 cd "$(dirname "$0")/.."
 umask 077
 hours=${1:-24}

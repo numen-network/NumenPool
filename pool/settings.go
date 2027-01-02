@@ -18,7 +18,7 @@ import (
 	"github.com/numen-network/numen-pool/config"
 )
 
-// Settings is the part of config.json the admin API may edit: exactly the
+// Settings is the part of config.json local configuration tools may edit: exactly the
 // settings a reload can apply. Everything else in the file is preserved.
 type Settings struct {
 	Branding          *BrandingSettings           `json:"branding,omitempty"`
@@ -58,10 +58,10 @@ type InstallationSettings struct {
 	MinerMinimums map[string]string `json:"minerMinimums"`
 }
 type APISettings struct {
-	AllowedOrigins      []string                 `json:"allowedOrigins"`
-	HashesPerDifficulty float64                  `json:"hashesPerDifficulty"`
-	Admin               *config.AdminOptions     `json:"admin"`
-	TLS                 *config.TLSServerOptions `json:"tls"` // paths only; switching TLS on/off needs a restart
+	AllowedOrigins      []string `json:"allowedOrigins"`
+	HashesPerDifficulty float64  `json:"hashesPerDifficulty"`
+
+	TLS *config.TLSServerOptions `json:"tls"` // paths only; switching TLS on/off needs a restart
 }
 
 func settingsOf(o *config.Options) *Settings {
@@ -98,7 +98,7 @@ func settingsOf(o *config.Options) *Settings {
 	}
 	if o.API != nil {
 		s.Branding = &BrandingSettings{Name: o.API.PoolName, Host: o.API.PublicHost, OperatorContact: o.API.OperatorContact, NoticeText: o.API.NoticeText, PrivacyText: o.API.PrivacyText, MiningText: o.API.MiningText, DisclaimerText: o.API.DisclaimerText}
-		s.API = APISettings{o.API.AllowedOrigins, o.API.HashesPerDifficulty, o.API.Admin, o.API.TLS}
+		s.API = APISettings{o.API.AllowedOrigins, o.API.HashesPerDifficulty, o.API.TLS}
 	}
 	if s.API.AllowedOrigins == nil {
 		s.API.AllowedOrigins = []string{}
@@ -106,7 +106,7 @@ func settingsOf(o *config.Options) *Settings {
 	return s
 }
 
-// SettingsDocument is what GET /admin-api/settings returns.
+// SettingsDocument is a local configuration snapshot.
 type SettingsDocument struct {
 	Version  string    `json:"version"`
 	Pending  bool      `json:"pending"`
@@ -114,10 +114,10 @@ type SettingsDocument struct {
 	Settings *Settings `json:"settings"`
 }
 
-// SettingsJSON implements api.SettingsEditor.
+// SettingsJSON returns a local settings snapshot.
 func (p *Pool) SettingsJSON() (interface{}, error) { return p.Settings() }
 
-// UpdateSettingsJSON implements api.SettingsEditor. Unknown fields are
+// UpdateSettingsJSON returns a local settings snapshot. Unknown fields are
 // rejected so a typo cannot be silently ignored.
 func (p *Pool) UpdateSettingsJSON(version string, raw json.RawMessage, actor string) (api.ReloadReport, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -178,14 +178,14 @@ func (p *Pool) UpdateSettings(version string, s *Settings, actor string) (api.Re
 	if err != nil {
 		return api.ReloadReport{}, fmt.Errorf("%s: %w", p.reload.path, err)
 	}
-	// The web management plane must not rewrite wallet identity, key policy,
+	// The staged settings editor must not rewrite wallet identity, key policy,
 	// security configuration or journal paths, including via a pending draft.
 	if file.Numen != nil && file.PoolAddress != nil {
 		active, decodeErr := DecodeConfig(base)
 		if decodeErr != nil {
 			return api.ReloadReport{}, decodeErr
 		}
-		if err := guardWebSettings(settingsOf(active), s); err != nil {
+		if err := guardStagedSettings(settingsOf(active), s); err != nil {
 			return api.ReloadReport{}, fmt.Errorf("%w: %v", api.ErrSettingsInvalid, err)
 		}
 	}
@@ -252,7 +252,6 @@ func patchSettings(raw []byte, file *config.Options, s *Settings) ([]byte, error
 		{[]string{"tcpProxyProtocol"}, s.TCPProxyProtocol},
 		{[]string{"api", "allowedOrigins"}, s.API.AllowedOrigins},
 		{[]string{"api", "hashesPerDifficulty"}, s.API.HashesPerDifficulty},
-		{[]string{"api", "admin"}, s.API.Admin},
 		{[]string{"api", "tls"}, s.API.TLS},
 	}
 	if s.Installation != nil && !reflect.DeepEqual(s.Installation, settingsOf(file).Installation) {
@@ -492,8 +491,8 @@ func (p *Pool) DiscardPendingSettings(version, actor string) error {
 	return nil
 }
 
-// Local-only settings remain outside the browser trust boundary.
-func guardWebSettings(old, next *Settings) error {
+// Local-only settings remain protected from ordinary staged changes.
+func guardStagedSettings(old, next *Settings) error {
 	if old.Installation == nil || next.Installation == nil {
 		return errors.New("installation settings are required")
 	}
@@ -502,7 +501,7 @@ func guardWebSettings(old, next *Settings) error {
 		a.Daily != b.Daily || a.MaxBatch != b.MaxBatch || a.MaxFee != b.MaxFee || a.Reserve != b.Reserve || a.MaxRecipients != b.MaxRecipients ||
 		b.Interval != config.NumenPoolPayoutIntervalSeconds || a.PoolFee != b.PoolFee || a.SoloFee != b.SoloFee || a.Multiplier != b.Multiplier || !reflect.DeepEqual(a.MinerMinimums, b.MinerMinimums) ||
 		!reflect.DeepEqual(old.API, next.API) || !reflect.DeepEqual(old.Ports, next.Ports) || old.TCPProxyProtocol != next.TCPProxyProtocol {
-		return errors.New("protected settings require local terminal maintenance; web draft rejected")
+		return errors.New("protected settings require local terminal maintenance; draft rejected")
 	}
 	return nil
 }

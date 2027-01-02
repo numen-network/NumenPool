@@ -138,9 +138,7 @@ func (e *Engine) recoverMissingPayouts(ctx context.Context, final chainPoint, no
 			if err = e.rpc.call(ctx, "chain_getBlockHash", []any{req.BirthHeight}, &req.BirthHash); err != nil {
 				return err
 			}
-			// The extrinsic does not carry its runtime version. The parent state
-			// holds the runtime that executed this block.
-			rt, meta, err := e.historicalMetadataAt(ctx, b.Block.Header.ParentHash)
+			rt, meta, err := e.metadataAt(ctx, b.Block.Header.ParentHash)
 			if err != nil {
 				return err
 			}
@@ -173,15 +171,12 @@ func (e *Engine) recoverMissingPayouts(ctx context.Context, final chainPoint, no
 			if err != nil {
 				return err
 			}
-			layout, err := metadataLayoutHash(meta)
-			if err != nil {
-				return err
-			}
-			intent := payoutIntent{Request: req, Extrinsic: x, Hash: hashHex(raw), FeeAtomic: fee.String(), MetadataHash: layout}
+			intent := payoutIntent{Request: req, Extrinsic: x, Hash: hashHex(raw), FeeAtomic: fee.String(), MetadataHash: hashHex(meta)}
 			i, err := p.commitRecovered(s, intent)
 			if err != nil {
 				return err
 			}
+			i.Progress.PaidAt = blockPaidAt(b.Block.Extrinsics, meta)
 			_, err = p.receipt(i, payoutReceipt{Genesis: req.Genesis, ID: i.ID, BlockHash: hash, Height: height, ExtrinsicIndex: uint32(ix), ExtrinsicHash: intent.Hash, Runtime: rt, Metadata: numenpayout.Hex(meta), Events: events})
 			if err != nil {
 				return err

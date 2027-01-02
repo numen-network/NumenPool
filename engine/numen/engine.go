@@ -59,6 +59,7 @@ type Engine struct {
 	miningTrustedHeight            uint64
 	miningHeightKnown              bool
 	miningActiveURL                string
+	miningNextPrimaryCheck         time.Time
 	miningPrimaryHealthySince      time.Time
 	networkOnce                    sync.Once
 	blocksOnce                     sync.Once
@@ -290,7 +291,10 @@ func (e *Engine) Init(o *config.Options) error {
 			}
 		}
 	}
-	if err = e.ledger.payouts.configure(n.Payouts, e.genesis); err != nil {
+	if err = e.ledger.payouts.configure(n.Payouts, e.genesis); err == nil {
+		err = e.ledger.payouts.configureDaily(e.ledger.minimum, time.Now())
+	}
+	if err != nil {
 		e.blocks.file.Close()
 		e.journal.Close()
 		return err
@@ -343,13 +347,18 @@ func (e *Engine) refresh() (bool, error) {
 	defer e.mu.Unlock()
 	// A node may briefly expose a task built for the previous parent while the
 	// best head has changed. Never relabel a known pre-hash under that parent.
-	if e.last != nil && e.last.head != head && e.last.pre == pre {
-		changed := e.cur != nil
-		if changed {
-			e.epoch++
+	if e.last != nil && e.last.head != head {
+		for _, old := range e.order {
+			if old.pre != pre {
+				continue
+			}
+			changed := e.cur != nil
+			if changed {
+				e.epoch++
+			}
+			e.cur = nil
+			return changed, errOldTask
 		}
-		e.cur = nil
-		return changed, errors.New("waiting for a fresh task on the new chain head")
 	}
 	newHead := e.last == nil || e.last.head != head || e.last.endpoint.url != source.url
 	resumed := e.cur == nil
@@ -406,14 +415,30 @@ func (e *Engine) jobLive(j *job) bool {
 	return j != nil && e.cur != nil && j.epoch == e.epoch && j.head == e.cur.head && e.jobs[j.id] == j
 }
 
+// A short burst is only justified while a node is changing templates.
+// Keep ordinary RPC errors and prolonged transitions on the normal cadence.
+func refreshDelay(err error, attempt int) time.Duration {
+	if attempt >= 0 && attempt < 3 && (errors.Is(err, errHeadChanged) || errors.Is(err, errOldTask)) {
+		return (50 * time.Millisecond) << attempt
+	}
+	return 500 * time.Millisecond
+}
+
 func (e *Engine) Watch(cb func()) error {
-	t := time.NewTicker(500 * time.Millisecond)
+	retries := 0
+	t := time.NewTimer(500 * time.Millisecond)
 	defer t.Stop()
 	lastSent := time.Now()
 	var lastError time.Time
 	offline := !e.WorkAvailable()
 	for range t.C {
 		changed, err := e.refresh()
+		t.Reset(refreshDelay(err, retries))
+		if err == nil {
+			retries = 0
+		} else if retries < 3 {
+			retries++
+		}
 		if err != nil {
 			if !offline || time.Since(lastError) >= 10*time.Second {
 				log.Warn("work suspended: ", err)

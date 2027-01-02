@@ -104,9 +104,12 @@ func (e *Engine) reconcileRestore(ctx context.Context) error {
 		if found < 0 {
 			return errors.New("historical extrinsic missing")
 		}
-		_, m, err := e.historicalMetadataAt(ctx, b.Block.Header.ParentHash)
+		rt, m, err := e.metadataAt(ctx, b.Block.Header.ParentHash)
 		if err != nil {
 			return err
+		}
+		if !matchesPayoutRuntime(rt, i.Intent.Request) {
+			return errors.New("historical runtime mismatch")
 		}
 		var raw string
 		if err = e.rpc.callLimited(ctx, "state_getStorage", []any{systemEventsKey, hash}, &raw, evidenceRPCBytes); err != nil {

@@ -1,3 +1,5 @@
+> Historical release documentation. The web management interface and its setup commands were removed in v2.0.0; see the current README for terminal management.
+
 # Numen Pool 1.0.0 — interface and security candidate
 
 The public dashboard preserves the original SSE and canonical PoScan graph.

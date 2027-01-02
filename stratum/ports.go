@@ -2,6 +2,7 @@ package stratum
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -329,4 +330,23 @@ func (p *PreparedPorts) Commit() (changes []PortChange, errs []error) {
 type portState struct {
 	portsMu   sync.Mutex
 	listeners map[int]*portListener
+}
+
+// CertificateExpiries reads the certificates currently served after reload.
+func (ss *Server) CertificateExpiries() map[int]int64 {
+	ss.portsMu.Lock()
+	defer ss.portsMu.Unlock()
+	out := map[int]int64{}
+	for port, pl := range ss.listeners {
+		if pl.certs == nil {
+			continue
+		}
+		cert, err := pl.certs.GetCertificate(nil)
+		if err == nil && cert != nil && len(cert.Certificate) > 0 {
+			if leaf, err := x509.ParseCertificate(cert.Certificate[0]); err == nil {
+				out[port] = leaf.NotAfter.Unix()
+			}
+		}
+	}
+	return out
 }

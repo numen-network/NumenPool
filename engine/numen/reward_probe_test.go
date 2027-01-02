@@ -38,7 +38,7 @@ func TestRewardProbeDoesNotCreditNetworkBlock(t *testing.T) {
 			if req.Params[0] != parent {
 				t.Error("wrong execution runtime")
 			}
-			result = runtimeIdentity{"numen-runtime", 10400, 2}
+			result = runtimeIdentity{"numen-runtime", 10300, 1}
 		case "state_getMetadata":
 			if req.Params[0] != parent {
 				t.Error("wrong execution metadata")
@@ -64,7 +64,7 @@ func TestRewardProbeDoesNotCreditNetworkBlock(t *testing.T) {
 	e.poolAddress = address
 	e.rpc = newRPC(srv.URL)
 	probe, err := e.probeRewardRuntime()
-	if err != nil || probe.Status != "ready" || probe.Stage != "complete" || probe.Spec != 10400 || probe.RewardAtomic != "20000000000000000000" {
+	if err != nil || probe.Status != "ready" || probe.Stage != "complete" || probe.TransactionVersion != 1 || probe.Spec != 10300 || probe.RewardAtomic != "20000000000000000000" {
 		t.Fatal(probe, err)
 	}
 	if e.blocks != nil || e.ledger != nil {

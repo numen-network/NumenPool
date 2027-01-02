@@ -24,16 +24,11 @@ func (e *Engine) RecentPayouts(page int) ([]engine.PublicPayout, bool, error) {
 				continue
 			}
 			for _, r := range item.Intent.Request.Recipients {
-				a := r.Address
-				if len(a) > 14 {
-					a = a[:7] + "…" + a[len(a)-5:]
-				} else {
-					a = "Hidden"
-				}
-				out = append(out, engine.PublicPayout{Recipient: a, PaymentView: engine.PaymentView{RewardMode: item.Intent.Mode, AmountAtomic: r.AmountAtomic, TxHash: item.Intent.Hash, BlockHash: item.Progress.FinalizedHash, Height: item.Progress.FinalizedHeight}})
+				out = append(out, engine.PublicPayout{Recipient: r.Address, PaymentView: engine.PaymentView{PaidAt: item.Progress.PaidAt, RewardMode: item.Intent.Mode, AmountAtomic: r.AmountAtomic, TxHash: item.Intent.Hash, BlockHash: item.Progress.FinalizedHash, Height: item.Progress.FinalizedHeight}})
 			}
 		}
 	}
+	layout := s.probe.timestampLayout
 	s.mu.Unlock()
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Height != out[j].Height {
@@ -54,22 +49,13 @@ func (e *Engine) RecentPayouts(page int) ([]engine.PublicPayout, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	for i := range rows {
-		hash := rows[i].BlockHash
-		if hash == "" {
-			continue
-		}
-		if cached, ok := e.publicPayoutTimes.Load(hash); ok {
-			rows[i].PaidAt = cached.(int64)
+		if rows[i].PaidAt > 0 {
 			continue
 		}
 		if ctx.Err() != nil {
 			break
 		}
-		ms, err := e.timestamp(ctx, hash)
-		if err == nil && ms > 0 && ms/1000 <= uint64(time.Now().Unix()+60) {
-			rows[i].PaidAt = int64(ms / 1000)
-			e.publicPayoutTimes.Store(hash, rows[i].PaidAt)
-		}
+		rows[i].PaidAt = e.receiptTime(ctx, rows[i].PaymentView, layout)
 	}
 	return rows, end < len(out), nil
 }

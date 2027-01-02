@@ -1,1 +1,3 @@
+> Historical release documentation. The web management interface and its setup commands were removed in v2.0.0; see the current README for terminal management.
+
 Beta 9: admin finalized free wallet balance, historical commission split by immutable policy ID, mining metrics and 24h history. Refresh every 30 seconds while signed in. Wallet balance unavailable on unsupported runtime or RPC failure; never substitutes zero. Existing public accounting API also includes commission split. No payout changes. Go test blocked by unavailable Go 1.24.1 download. JS syntax and gofmt checked. Live chain and browser tests pending. No seven-day history or luck/effort in this release.

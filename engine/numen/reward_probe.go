@@ -10,6 +10,8 @@ import (
 )
 
 type rewardProbe struct {
+	timestampLayout       timeCall
+	metadataID            string
 	Stage                 string
 	PayoutSchemaStatus    string
 	payoutSchemaError     string
@@ -17,6 +19,7 @@ type rewardProbe struct {
 	SampleFeeReview       int
 	PayoutCallReady       bool
 	Status                string `json:"status"`
+	TransactionVersion    uint32 `json:"transactionVersion,omitempty"`
 	Spec                  uint32 `json:"specVersion,omitempty"`
 	MetadataVersion       byte   `json:"metadataVersion,omitempty"`
 	Height                uint64 `json:"sampleHeight,omitempty"`
@@ -82,6 +85,7 @@ func (e *Engine) probeRewardRuntime() (p rewardProbe, retErr error) {
 		return p, err
 	}
 	p.Spec = rt.SpecVersion
+	p.TransactionVersion = rt.TransactionVersion
 	p.Stage = "metadata"
 	var metaRaw, eventsRaw string
 	if err = e.rpc.callLimited(ctx, "state_getMetadata", []any{h.ParentHash}, &metaRaw, evidenceRPCBytes); err != nil {
@@ -92,6 +96,8 @@ func (e *Engine) probeRewardRuntime() (p rewardProbe, retErr error) {
 		return p, errors.New("invalid probe metadata")
 	}
 	p.MetadataVersion = metadata[4]
+	p.metadataID = hashHex(metadata)
+	p.timestampLayout = timestampCall(metadata)
 	sender, err := numenpayout.Address(account)
 	if err == nil {
 		recipient := append([]byte(nil), account...)
@@ -158,6 +164,13 @@ func (e *Engine) rewardProbeLoop() {
 		}
 		if e.ledger != nil {
 			e.ledger.mu.Lock()
+			prev := e.ledger.probe
+			if p.Spec != 0 && prev.Spec != 0 && (p.Spec != prev.Spec || p.TransactionVersion != prev.TransactionVersion) {
+				e.ledger.runtimeChanged = p.UpdatedAt
+			}
+			if p.metadataID != "" && prev.metadataID != "" && p.metadataID != prev.metadataID {
+				e.ledger.metadataChanged = p.UpdatedAt
+			}
 			e.ledger.probe = p
 			e.ledger.mu.Unlock()
 		}

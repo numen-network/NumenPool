@@ -5,6 +5,9 @@ import (
 	"errors"
 )
 
+var errHeadChanged = errors.New("head changed during fetch")
+var errOldTask = errors.New("waiting for a fresh task on the new chain head")
+
 // fetchMiningTask keeps the entire task snapshot on a single endpoint.
 // Endpoint selection and submission affinity are deliberately separate work.
 func (r rpcClient) fetchMiningTask(ctx context.Context) (string, task, error) {
@@ -20,7 +23,7 @@ func (r rpcClient) fetchMiningTask(ctx context.Context) (string, task, error) {
 		return "", t, err
 	}
 	if head != after {
-		return "", t, errors.New("head changed during fetch")
+		return "", t, errHeadChanged
 	}
 	if _, ok := decode32(head); !ok {
 		return "", t, errors.New("invalid head")

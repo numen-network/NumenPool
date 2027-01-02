@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 python3 - <<'PY'
 import socket, resource, os
 with socket.socket() as s:

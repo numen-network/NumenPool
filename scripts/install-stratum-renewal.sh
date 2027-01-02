@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 [[ $EUID == 0 && $# == 2 ]] || { echo 'Usage: sudo scripts/install-stratum-renewal.sh DOMAIN /opt/numen-pool/config.numen.json'; exit 1; }
 domain=$1
 [[ $domain =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*[a-zA-Z0-9]$ && $domain == *.* && $domain != *..* ]] || exit 1

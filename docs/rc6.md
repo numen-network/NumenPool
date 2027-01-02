@@ -1,69 +1,63 @@
-# RC6 işletim ve kurtarma kılavuzu
+> Historical release documentation. The web management interface and its setup commands were removed in v2.0.0. Current installation instructions are in README.md; old runtime and payout defaults below are historical.
 
-## Test ve yükseltme
+# RC6 operations and recovery guide
 
-Önce yeni dizinde sadece `bash test-all.sh` çalıştırın. Derleme için Go 1.24.1, Rust 1.101.0, Cargo, Clippy ve C derleyicisi kullanıldı. Tekrarlı testler ve race denetimi birkaç dakika sürebilir. Raporu test-results/rc6.log altında bulabilirsiniz. Ek kontroller için Ubuntu üzerinde age, redis-server, redis-tools ve nodejs paketleri gerekir. 5000 bağlantı testi ayrı bir Stratum örneğinde limitleri geçici yükseltir.
+## Testing and upgrading
 
-Mevcut sunucuda önce tüm ödeme kayıtlarını, günlüğü, Redis'i ve kurtarma bilgilerini ayrı yerde yedekleyin. Aynı cüzdanla iki imzalayıcı çalıştırmayın. Eski kurulumun journal dizinini, ödül politikasını, genesis değerini, madenci adreslerini ve bekleyen işlemlerini karşılaştırın. Eski .env ve yerel ayarları doğrulamadan üzerine yeni örnek kopyalamayın. Yeni kurulum önceki ödeme geçmişini bulamazsa canlı ödemeleri başlatmayın.
+Run `bash test-all.sh` in a fresh directory first. The original build used Go 1.24.1, Rust 1.101.0, Cargo, Clippy and a C compiler. Repeated tests and race checks may take several minutes. The original report was written to test-results/rc6.log. Additional Ubuntu checks require age, redis-server, redis-tools and nodejs. The 5,000-connection test temporarily raises limits in a separate Stratum instance.
 
-## Özel kurulum
+Back up payment records, journals, Redis and recovery information separately. Never run two signers for the same wallet. Compare journal paths, reward policy, genesis, miner addresses and outstanding transactions before upgrading. Do not overwrite existing configuration with examples. Stop live payouts if the updated installation cannot find the prior payment history.
 
-Aşağıdaki komutlar yalnızca yeni ve güvendiğiniz, tek kullanıcıya ait /opt/numen-pool ağacı içindir. Testi ayrı bir kopyada çalıştırın. Kurulum ağacında sembolik bağlantı bulunmamalı. İlk iki komutu normal kullanıcıyla çalıştırın. İkinci komut isteğe bağlıdır ve özel terminalde elle girilecek TOTP anahtarını bir kez gösterir.
+## Private installation
 
-```bash
-bash scripts/setup.sh
-python3 scripts/setup-2fa.py
-sudo bash scripts/install-private-service.sh /opt/numen-pool
-```
+The historical private installer was intended for a newly prepared, trusted, single-operator /opt/numen-pool tree without symlinks. Test in an isolated copy and follow the current README. Separate web authentication setup is no longer used.
 
-setup.sh özel yapılandırmada otomatik ödemeyi açar. Ana ağ genesis değeri örnekte hazır gelir. Ayarları kontrol etmeden servis başlatmayın. Cüzdan için Sr25519 veya Ed25519, mnemonic veya ham anahtar seçilebilir. Cüzdan parolasını ve kurtarma bilgilerini çevrimdışı saklayın. Eski secrets/signer.password otomatik olarak silinmez. Yeni kurulum doğrulandıktan sonra eski açık parola kopyalarını güvenli biçimde kaldırın.
+The wallet can use Sr25519 or Ed25519 and mnemonic or raw key format. Store its password and recovery information offline. An older secrets/signer.password file is not automatically removed; securely remove obsolete plaintext copies after verifying the new installation.
 
-Kurucu dizinin sahipliğini root'a geçirir. systemd-creds ile şifreli kimlik bilgisi desteği gerekir. İmzalayıcı numen-signer, havuz numen-pool kullanıcısıyla çalışır. Cüzdan /etc/numen-signer altında tutulur. İmzalayıcı iletişimi Unix soketinden geçer. Kurulum servisleri kapalı bırakır. Yerel scripts/start.sh iki işlemi aynı kullanıcı hesabıyla çalıştıran geliştirme seçeneğidir. Bu iki yöntemi birlikte kullanmayın.
+The installer transfers ownership of the tree to root and requires encrypted systemd credentials support. The signer runs as numen-signer and the pool as numen-pool. The wallet is under /etc/numen-signer and communication uses a Unix socket. The installer leaves services stopped. Local scripts/start.sh runs both processes under one account for development; do not combine these methods.
 
-Kontrollerden sonra servisleri başlatmak için aşağıdaki komutları kullanın.
-
+After configuration checks, enable and inspect the services:
 ```bash
 sudo systemctl enable --now numen-signer numen-pool
 sudo systemctl status numen-signer numen-pool --no-pager
 ```
+Verify TLS, access rules and listenHost before exposing ports; the example Stratum configuration listens locally.
 
-Yönetim adresi http://127.0.0.1:20000/admin/ olarak ayarlanır. Yerel veya SSH tüneli üzerinden erişin. Portları dışarı açmadan önce TLS, erişim kuralları ve listenHost değerini kontrol edin. Örnek Stratum ayarları yalnızca yerel makineyi dinler.
+## Payments and statistics (historical)
 
-## Ödemeler ve istatistikler
+- The original defaults were a 1 NUMN minimum, 10-minute check interval, 100 NUMN batch maximum and 1,000 NUMN daily signing limit. These are operator settings, not current guaranteed defaults. Match the signing policy to the pool configuration.
+- UTC day boundaries apply. A signed amount consumes the daily limit even if broadcast fails. Rebroadcast of a stored signature does not require a new signature. Do not roll back /var/lib/numen-signer/daily.json or lose daily-limit state during migration.
+- The operator-managed numen.accounting.minerMinimums in /etc/numen-pool/config.numen.json maps addresses to atomic amount strings; 2 NUMN is "2000000000000000000". Respect pool minimum and batch limits.
+- Rewards are read from chain events. RC6 supported numen-runtime spec 10300, transaction version 1. Unknown runtimes or payment layouts require review. Check runtimeStatus and payoutCallReady separately.
+- Historical Stratum defaults: maxConnections 2048, maxPerIP 64, requestsPerSecond 10. Review IP limits for many devices behind NAT.
+- Long-range history starts accumulating after installation. Older periods without records may appear as zero. Estimated daily gross income is based on recent hashrate, not finalized balances.
 
-- Özel kurulumun varsayılan eşiği 1 NUMN, kontrol aralığı 10 dakika, işlem grubu üst sınırı 100 NUMN ve günlük imza limiti 1000 NUMN'dir. Bunlar işletmeci tercihleridir. DAILY_SIGN_LIMIT_NUMN değerini kapasitenize göre ayarlayın. Kurulumdan sonra imzalayıcı politikasını da eşleştirin.
-- UTC gün sınırı kullanılır. İmzalanan tutar yayın başarısız olsa bile limitten düşer. Saklanan aynı imzayı tekrar yayınlamak yeni imza gerektirmez. /var/lib/numen-signer/daily.json dosyasını geri sarmayın. Yöntem değiştirirken günlük limit durumunu koruyun.
-- /etc/numen-pool/config.numen.json içindeki numen.accounting.minerMinimums işletmecinin yönettiği bir nesnedir. Anahtar madencinin Numen adresi, değer atomik birimle yazılmış metindir. Örneğin 2 NUMN için "2000000000000000000" kullanın. Havuz minimumu ve grup üst sınırı içinde kalın.
-- Ödül tutarı zincir olayından okunur. Desteklenen runtime numen-runtime, spec 10300 ve işlem sürümü 1'dir. Yeni bir runtime veya tanınmayan ödeme şemasında inceleme gerekir. API'de runtimeStatus ve payoutCallReady alanlarını ayrı ayrı kontrol edin.
-- Stratum için numen.maxConnections 2048, maxPerIP 64 ve requestsPerSecond 10 gelir. NAT arkasında çok sayıda cihaz varsa IP sınırını gözden geçirin.
-- 30 ve 90 günlük geçmiş yeni birikmeye başlar. Kaydı bulunmayan eski aralıklar sıfır görünebilir. Tahmini günlük brüt kazanç son hız örneklerine dayanır ve kesinleşmiş bakiye değildir.
+## Backup and restore
 
-## Yedek ve geri yükleme
-
-Sadece havuza ayrılmış, 127.0.0.1 üzerinde 6379 portunda çalışan, AOF kapalı, /var/lib/redis/dump.rdb kullanan Redis kurulumu desteklenir. Journal yolu /var/lib/numen-pool/shares.jsonl olmalıdır. age kimliğini ayrı güvenli bir cihazda üretin. Sunucuya yalnızca age1 ile başlayan alıcı açık anahtarını verin.
+The original backup process supported a dedicated Redis instance on 127.0.0.1:6379, AOF disabled, using /var/lib/redis/dump.rdb. The journal was /var/lib/numen-pool/shares.jsonl. Generate an age identity on a separate secure device and provide only its age1 recipient public key to the server.
 
 ```bash
-sudo bash scripts/setup-backup.sh /opt/numen-pool age1_ALICI_ACIK_ANAHTARI
+sudo bash scripts/setup-backup.sh /opt/numen-pool age1_RECIPIENT_PUBLIC_KEY
 sudo systemctl list-timers numen-backup.timer
 ```
 
-İlk yedek çalışan havuzdan alınır. Sonrasında zamanlayıcı her gün 03.00 UTC'de çalışır. /var/backups/numen altındaki .tar.gz.age ve .hmac çiftlerini diğer bir makineye kopyalayın. Disk kullanımını izleyin. /etc/numen-backup/integrity.key, age özel kimliği, cüzdan kurtarma bilgileri ve yönetici bilgilerini ayrı güvenli ortamlarda yedekleyin. Arşivde yapılandırma bulunur. İmzalayıcı cüzdanı ve günlük imza sayacı dahil edilmez. Redis ve muhasebe farklı anlarda kaydedilir. Pay günlüğü ve muhasebe kanıtları esas alınır. Eski backup-numen.py yalnızca şifresiz çevrimdışı dışa aktarma içindir.
+The initial backup is taken from the running pool; later backups run at 03:00 UTC. Copy .tar.gz.age and .hmac pairs from /var/backups/numen to another machine. Monitor disk use. Back up /etc/numen-backup/integrity.key, the age private identity and wallet recovery information separately. Archives contain configuration but not the signer wallet or daily signing counter. Redis and accounting snapshots are taken at different times; share journals and accounting evidence are authoritative. The old backup-numen.py is for unencrypted offline exports only.
 
-Aşağıdaki işlem duruş gerektirir ve ayrılmış Redis'in tamamını değiştirir. Önce izole kopyada deneyin. Aynı kurulum yolu, ağ, cüzdan, bütünlük anahtarı ve mevcut yapılandırma gerekir.
+Restore requires downtime and replaces the dedicated Redis database. Test on an isolated copy; the installation path, network, wallet, integrity key and configuration must match.
 
 ```bash
-sudo bash scripts/restore.sh /opt/numen-pool /tam/yol/yedek.tar.gz.age /tam/yol/age-kimligi
+sudo bash scripts/restore.sh /opt/numen-pool /absolute/path/backup.tar.gz.age /absolute/path/age-identity
 ```
 
-RESTORE onayından önce doğrulamalar yapılır. Önceki kayıtların kurtarma dizini ekrana yazılır. Havuz kapalı kalır. Yedek tarihinden sonraki paylar arşivden geri gelmez. Eksik günlükleri ve dış transferleri inceleyin. Tekrar başlatıldığında restore-payment-hold ödemeleri engeller. Mutabakatın kilidi otomatik kaldırabilmesi için cüzdan yalnızca bu havuza ait olmalı, hesap hiç sıfırlanmamış olmalı ve tüm işlem sıra numaraları doğrulanmalıdır. Yalnızca bu koşulları doğruladıysanız numen-pool systemd servisinin [Service] bölümüne Environment=NUMEN_RESTORE_DEDICATED_WALLET=1 ekleyip daemon-reload sonrası başlatın. Mutabakat bitince bu geçici beyanı kaldırın. Kilit dosyasını elle silmeyin.
+Validation precedes RESTORE confirmation. The previous records' recovery directory is printed and the pool remains stopped. Shares after the backup timestamp cannot be retrieved from the archive. Investigate missing journals and external transfers. On restart, restore-payment-hold prevents payments. Automatic reconciliation requires a wallet dedicated to this pool, an account that has never been reset and verified transaction nonces. Only if these conditions are verified, set Environment=NUMEN_RESTORE_DEDICATED_WALLET=1 in the numen-pool systemd service, reload and start. Remove this temporary declaration after reconciliation. Never manually delete the hold file.
 
-## İzleme
+## Monitoring
 
-deploy/monitor.example.json dosyasını depo dışında izinleri 0600 olan bir dosyaya kopyalayın. watch dizisine wallet ve rig alanları olan nesneler ekleyebilirsiniz. Telegram için telegram nesnesinde token ve chat, SMTP TLS için email nesnesinde host, port, user, password, from ve to alanlarını doldurun. Boş kanallar kapalı kalır. Varsayılan olarak art arda üç örnekten sonra alarm gönderilir.
+Copy deploy/monitor.example.json to a private file outside the repository with 0600 permissions. Add wallet and rig objects to watch. Configure Telegram token and chat or SMTP TLS host, port, user, password, from and to. Empty channels remain disabled. The historical alert threshold is three consecutive samples.
 
 ```bash
-sudo bash scripts/install-monitor.sh /ozel/dizin/monitor.json
+sudo bash scripts/install-monitor.sh /private/directory/monitor.json
 curl -fsS http://127.0.0.1:9216/metrics
 ```
 
-Prometheus ve Grafana için deploy/prometheus.yml ile deploy/grafana.json örneklerini kullanın. İzleyici cüzdan anahtarına erişmez. Mesaj iletimi, systemd servislerinin gerçek sunucuda çalışması ve canlı zincir ödemeleri ayrıca doğrulanmalıdır.
+Use deploy/prometheus.yml and deploy/grafana.json as examples. The monitor cannot access wallet keys. Verify message delivery, actual systemd service behavior and live-chain payments separately.

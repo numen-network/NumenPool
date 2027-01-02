@@ -3,6 +3,7 @@ package numen
 import (
 	"errors"
 	"fmt"
+	"github.com/numen-network/numen-pool/engine"
 	"math/big"
 	"sort"
 	"time"
@@ -85,6 +86,7 @@ type payoutModeState struct {
 }
 
 type payoutPlan struct {
+	daily      bool
 	mode       string
 	block      string
 	createdAt  int64
@@ -286,21 +288,37 @@ const allCreditHeights = ^uint64(0)
 // Eligible reports fully matured SOLO amounts plus POOL balances that meet
 // their own threshold. It excludes self credits, reservations and paid funds.
 func (s *rewardLedger) eligibleByModeLocked(now int64) (map[string]*big.Int, error) {
+	return s.eligibility(now, nil)
+}
+func (s *rewardLedger) eligibility(now int64, view *engine.MinerAccounting) (map[string]*big.Int, error) {
 	state, err := s.payouts.modeState(s)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]*big.Int{}
-	cutoff := s.payouts.poolCutoff(time.Unix(now, 0))
+	if view != nil && view.Address != s.policy.RewardAddress {
+		view.PoolUnpaid = creditTotal(state.pool[view.Address], allCreditHeights).String()
+		view.SoloUnpaid = creditTotal(state.solo[view.Address], allCreditHeights).String()
+	}
+	at := time.Unix(now, 0)
+	cutoff := s.payouts.poolCutoff(at)
+	day := s.payouts.dailyDue(at)
+	done := s.payouts.dailyRecipients(day)
 	for wallet, credits := range state.pool {
 		if wallet == s.policy.RewardAddress {
 			continue
+		}
+		if day > 0 && !done[wallet] {
+			v := creditTotalBefore(credits, allCreditHeights, day)
+			if v.Cmp(s.payouts.dailyFor(s, wallet)) >= 0 {
+				out[wallet] = v
+			}
 		}
 		if cutoff == 0 {
 			continue
 		}
 		b := creditTotalBefore(credits, allCreditHeights, cutoff)
-		if b.Sign() > 0 && b.Cmp(s.minimumFor(wallet)) >= 0 {
+		if b.Sign() > 0 && b.Cmp(s.minimumFor(wallet)) >= 0 && (out[wallet] == nil || out[wallet].Cmp(b) < 0) {
 			out[wallet] = b
 		}
 	}
@@ -345,6 +363,15 @@ func (p *payoutLedger) selectPlan(s *rewardLedger, now time.Time) (payoutPlan, e
 			return plan, errors.New("mature SOLO reward exceeds payout batch or daily cap; increase the configured cap")
 		}
 		return payoutPlan{mode: "solo", block: c.block, createdAt: now.Unix(), recipients: []numenpayout.Recipient{{Address: c.address, AmountAtomic: c.remaining.String()}}}, nil
+	}
+	if day := p.dailyDue(now); day > 0 {
+		daily := p.dailyPlan(s, state, now, day)
+		if len(daily.recipients) > 0 {
+			return daily, nil
+		}
+		if err := p.saveDaily(day); err != nil {
+			return plan, err
+		}
 	}
 	cutoff := p.poolCutoff(now)
 	if cutoff == 0 {

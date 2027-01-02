@@ -127,7 +127,7 @@ func (e *Engine) preparePayout(ctx context.Context, recipients []numenpayout.Rec
 		free = bestFree
 	}
 	req := numenpayout.Request{Genesis: "0x" + e.genesis, Sender: e.poolAddress, SpecVersion: rt.SpecVersion, TransactionVersion: rt.TransactionVersion, BirthHash: final.Hash, BirthHeight: final.Height, Nonce: nonce, Recipients: recipients}
-	total, err := req.ValidateNew()
+	total, err := req.Validate()
 	if err != nil {
 		return empty, err
 	}
@@ -167,11 +167,7 @@ func (e *Engine) preparePayout(ctx context.Context, recipients []numenpayout.Rec
 	}
 	// Strict cap and nonce checked again on the latest best point before any
 	// transmission; a side transaction from this wallet always blocks new work.
-	layout, err := metadataLayoutHash(meta)
-	if err != nil {
-		return empty, err
-	}
-	return payoutIntent{Request: req, Extrinsic: raw, Hash: hashHex(signed), FeeAtomic: fee.String(), MetadataHash: layout}, nil
+	return payoutIntent{Request: req, Extrinsic: raw, Hash: hashHex(signed), FeeAtomic: fee.String(), MetadataHash: hashHex(meta)}, nil
 }
 func (e *Engine) submitPending(ctx context.Context, i payoutItem) error {
 	s := e.ledger
@@ -182,9 +178,6 @@ func (e *Engine) submitPending(ctx context.Context, i payoutItem) error {
 	if i.Intent.Mode == "" {
 		return nil
 	} // pre-upgrade intents: receipt/expiry reconciliation only
-	if _, err := i.Intent.Request.ValidateNew(); err != nil {
-		return nil
-	} // signed for an earlier runtime: can no longer be included, only reconciled
 	s.mu.Lock()
 	_, modeErr := p.modeState(s)
 	s.mu.Unlock()
@@ -216,9 +209,12 @@ func (e *Engine) submitPending(ctx context.Context, i payoutItem) error {
 	if err = e.payoutRPC(ctx).call(ctx, "chain_getBlockHash", []any{r.BirthHeight}, &birth); err != nil || birth != r.BirthHash {
 		return errors.New("payout birth anchor changed")
 	}
-	_, meta, err := e.metadataAt(ctx, best.Hash)
+	active, meta, err := e.metadataAt(ctx, best.Hash)
 	if err != nil {
 		return err
+	}
+	if !matchesPayoutRuntime(active, r) {
+		return errors.New("stored payout runtime changed; reconcile before rebroadcast")
 	}
 	if err = p.verifyStoredIntent(i, meta); err != nil {
 		return err
@@ -328,9 +324,12 @@ func (e *Engine) scanPayout(ctx context.Context, i payoutItem, final chainPoint)
 			}
 		}
 		if found >= 0 {
-			rt, meta, err := e.historicalMetadataAt(ctx, b.Block.Header.ParentHash)
+			rt, meta, err := e.metadataAt(ctx, b.Block.Header.ParentHash)
 			if err != nil {
 				return i, err
+			}
+			if !matchesPayoutRuntime(rt, r) {
+				return i, errors.New("finalized payout runtime mismatch")
 			}
 			var rawEvents string
 			if err = e.payoutRPC(ctx).callLimited(ctx, "state_getStorage", []any{systemEventsKey, hash}, &rawEvents, evidenceRPCBytes); err != nil {
@@ -354,6 +353,7 @@ func (e *Engine) scanPayout(ctx context.Context, i payoutItem, final chainPoint)
 			}
 			receipt := payoutReceipt{Genesis: r.Genesis, ID: i.ID, BlockHash: hash, Height: height, ExtrinsicIndex: uint32(found), ExtrinsicHash: i.Intent.Hash, Runtime: rt, Metadata: numenpayout.Hex(meta), Events: rawEvents}
 			i.Progress.NextHeight = height + 1
+			i.Progress.PaidAt = blockPaidAt(b.Block.Extrinsics, meta)
 			s.mu.Lock()
 			updated, err := p.receipt(i, receipt)
 			s.mu.Unlock()
@@ -375,7 +375,7 @@ func (e *Engine) scanPayout(ctx context.Context, i payoutItem, final chainPoint)
 		}
 	}
 	if !backup && i.Progress.NextHeight == death && final.Height >= death {
-		_, meta, err := e.historicalMetadataAt(ctx, final.Hash)
+		_, meta, err := e.metadataAt(ctx, final.Hash)
 		if err != nil {
 			return i, err
 		}
@@ -439,7 +439,7 @@ func (e *Engine) payoutTick() error {
 		s.mu.Unlock()
 		return nil
 	}
-	if item == nil && (s.probe.Status != "ready" || s.status != "preview") {
+	if item == nil && (s.probe.stale(time.Now().Unix()) || s.probe.Status != "ready" || !s.probe.PayoutCallReady || s.status != "preview") {
 		p.status = "checking"
 		s.mu.Unlock()
 		return nil
@@ -504,6 +504,7 @@ func (e *Engine) payoutTick() error {
 	if err != nil {
 		return err
 	}
+	intent.Daily = plan.daily
 	intent.Mode, intent.SoloBlock, intent.CreatedAt, intent.PoolCutoff = plan.mode, plan.block, plan.createdAt, plan.poolCutoff
 	s.mu.Lock()
 	// Accounting may advance but cannot debit while the single payout worker
@@ -546,6 +547,11 @@ func (e *Engine) payoutLoop() {
 		interval := 15 * time.Second
 		if p.pending() == nil && p.enabled {
 			now := time.Now()
+			if p.dailyMinimum != nil {
+				if until := time.Unix(utcDay(now.Unix())+86400, 0).Sub(now); until > 0 && until < interval {
+					interval = until
+				}
+			}
 			if until := p.nextPoolBoundary(now).Sub(now); until > 0 && until < interval {
 				interval = until
 			}

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Install from a dedicated, operator-controlled tree, never a shared checkout.
 set -euo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 umask 077
 [[ $EUID == 0 && $# == 1 ]] || { echo 'Usage: sudo bash scripts/install-private-service.sh /opt/numen-pool';exit 1; }
 root=$(realpath "$1")
@@ -11,6 +13,7 @@ done
 for b in numen-pool numen-payout-signer numen-poscan-verifier;do [[ -x $root/bin/$b && ! -L $root/bin/$b ]];done
 [[ -f $root/config.numen.json && -f $root/secrets/wallet.enc ]]
 [[ -z $(find "$root" -type l -print -quit) ]] || { echo 'Symlinks not supported in deployment tree';exit 1; }
+python3 "$root/scripts/remove-web-admin.py"
 command -v systemd-creds >/dev/null
 for u in numen-pool numen-signer; do
  getent passwd "$u" >/dev/null || useradd --system --user-group --home-dir "/var/lib/$u" --shell /usr/sbin/nologin "$u"
@@ -42,8 +45,6 @@ systemd-creds decrypt --name=wallet-password "$tmp/password.cred" - | cmp - "$pa
 rm -f "$passdir/check"
 install -m 0600 -o numen-signer -g numen-signer "$root/secrets/wallet.enc" /etc/numen-signer/wallet.enc
 install -m 600 "$tmp/password.cred" /etc/numen-signer/password.cred
-if [[ -f $root/secrets/admin-password.hash ]];then install -m 600 -o numen-pool "$root/secrets/admin-password.hash" /etc/numen-pool/admin.hash;fi
-if [[ -f $root/secrets/admin.totp ]];then install -m 600 -o numen-pool "$root/secrets/admin.totp" /etc/numen-pool/admin.totp;fi
 if [[ -f $root/branding/logo.png ]];then install -m 644 "$root/branding/logo.png" /etc/numen-pool/logo.png;fi
 python3 -I - "$root" <<'PY'
 import sys,json,re,os
@@ -52,7 +53,7 @@ root=Path(sys.argv[1]);c=json.loads((root/'config.numen.json').read_text());n=c[
 if n['journal']!='/var/lib/numen-pool/shares.jsonl':raise SystemExit('Expected standard journal path')
 n['verifier']=str(root/'bin/numen-poscan-verifier')
 p['signerSocket']='/run/numen-signer/signer.sock'
-if c['api'].get('admin'):c['api']['admin']['passwordHashFile']='/etc/numen-pool/admin.hash'
+c['api'].pop('admin',None)
 if c['api'].get('poolLogo'):c['api']['poolLogo']='/etc/numen-pool/logo.png'
 gen=n['genesisHash'];cap=p['maxBatchAtomic'];daily=p.get('dailySignAtomic','172800000000000000000000')
 if not re.fullmatch('0x[0-9a-f]{64}',gen) or not re.fullmatch('[1-9][0-9]{0,38}',cap) or not re.fullmatch('0|[1-9][0-9]{0,38}',daily) or int(daily)>172800*10**18:raise SystemExit('Invalid signer settings')
@@ -62,6 +63,7 @@ path.write_text(json.dumps(c,indent=2)+'\n')
 PY
 chown root:numen-pool /etc/numen-pool/config.numen.json
 chmod 640 /etc/numen-pool/config.numen.json
+rm -f -- /etc/numen-pool/admin.hash /etc/numen-pool/admin.totp
 cat >/etc/systemd/system/numen-signer.service <<UNIT
 [Unit]
 Description=Isolated Numen payout signer
@@ -90,7 +92,7 @@ WantedBy=multi-user.target
 UNIT
 cat >/etc/systemd/system/numen-pool.service <<UNIT
 [Unit]
-Description=Numen Pool v0.9.0
+Description=Numen Pool v2.0.0
 After=network-online.target redis-server.service numen-signer.service
 Wants=network-online.target numen-signer.service
 [Service]
@@ -113,6 +115,5 @@ LimitNOFILE=65536
 [Install]
 WantedBy=multi-user.target
 UNIT
-if [[ -f /etc/numen-pool/admin.totp ]]; then sed -i '/^\[Service\]/a Environment=NUMEN_TOTP_FILE=/etc/numen-pool/admin.totp' /etc/systemd/system/numen-pool.service;fi
 systemctl daemon-reload
 echo 'Installed, stopped. Keep offline wallet recovery material. Remove legacy plaintext credentials after migration. Review /etc/numen-pool/config.numen.json before starting.'

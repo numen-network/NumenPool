@@ -19,7 +19,7 @@ type VarDiff struct {
 
 func NewVarDiff(options *config.VarDiffOptions) *VarDiff {
 	timestamp := time.Now().Unix()
-	bufferSize := options.RetargetTime / options.TargetTime * 4
+	bufferSize := max(int64(4), min(int64(4096), options.RetargetTime/max(int64(1), options.TargetTime)*4))
 	return &VarDiff{
 		Options:       options,
 		BufferSize:    bufferSize,
@@ -66,7 +66,8 @@ func (vd *VarDiff) CalcNextDiff(currentDiff float64) (newDiff float64) {
 	if avg <= 0 {
 		avg = 0.001
 	}
-	ddiff := float64(vd.Options.TargetTime) / avg
+	// Bound proportional steps on bursts and short stalls.
+	ddiff := max(0.5, min(2.0, float64(vd.Options.TargetTime)/avg))
 
 	// currentDiff, _ := client.Difficulty.Float64()
 

@@ -94,7 +94,7 @@ func TestDecodeSubsidyMetadataAndEvents(t *testing.T) {
 	acct, _ := accountBytes(address)
 	meta := eventFixture()
 	reward := "20000000000000000000"
-	rt := runtimeIdentity{"numen-runtime", 10400, 2}
+	rt := runtimeIdentity{"numen-runtime", 10300, 1}
 	ev := eventsFixture(acct, reward)
 	got, err := decodeSubsidy(meta, ev, acct, rt, 894400)
 	if err != nil || got.amount.String() != reward || got.index != 3 {
@@ -113,7 +113,7 @@ func TestDecodeSubsidyMetadataAndEvents(t *testing.T) {
 			t.Fatal("accepted", name)
 		}
 	}
-	if _, err = decodeSubsidy(meta, ev, acct, runtimeIdentity{"numen-runtime", 10401, 2}, 894400); err == nil {
+	if _, err = decodeSubsidy(meta, ev, acct, runtimeIdentity{"numen-runtime", 10301, 1}, 894400); err == nil {
 		t.Fatal("unknown runtime credited")
 	}
 	if _, err = decodeSubsidy(meta, ev, make([]byte, 32), rt, 894400); err == nil {
@@ -195,7 +195,7 @@ func TestRewardWindowLedgerRestartAndPreview(t *testing.T) {
 	if err = writeEvidence(evidenceDir, "metadata-"+mh[2:]+".scale", meta); err != nil {
 		t.Fatal(err)
 	}
-	ev := rewardEvidence{Genesis: genesis, BlockHash: hash, Height: c.Height, ParentHash: c.Parent, CandidateID: c.ID, RewardAddress: address, Runtime: runtimeIdentity{"numen-runtime", 10400, 2}, MetadataHash: mh, EventsScale: "0x" + hex.EncodeToString(eventsFixture(acct, "20000000000000000000"))}
+	ev := rewardEvidence{Genesis: genesis, BlockHash: hash, Height: c.Height, ParentHash: c.Parent, CandidateID: c.ID, RewardAddress: address, Runtime: runtimeIdentity{"numen-runtime", 10300, 1}, MetadataHash: mh, EventsScale: "0x" + hex.EncodeToString(eventsFixture(acct, "20000000000000000000"))}
 	evidence, _ := jsonBytes(ev)
 	if err = writeEvidence(evidenceDir, "block-"+hash[2:]+".json", evidence); err != nil {
 		t.Fatal(err)
@@ -278,7 +278,7 @@ func TestRewardWindowLedgerRestartAndPreview(t *testing.T) {
 
 func TestDynamicSubsidyAmounts(t *testing.T) {
 	acct, _ := accountBytes(address)
-	rt := runtimeIdentity{"numen-runtime", 10400, 2}
+	rt := runtimeIdentity{"numen-runtime", 10300, 1}
 	for _, tc := range []struct {
 		height uint64
 		reward string

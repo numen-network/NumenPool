@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Import a replacement reward key for a saved Admin Settings wallet rotation.
+# Import a replacement reward key for a reviewed offline wallet rotation.
 set -euo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 cd "$(dirname "$0")/.."
 umask 077
 address=$(python3 - <<'PY'

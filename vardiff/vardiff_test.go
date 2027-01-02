@@ -47,3 +47,17 @@ func TestVarDiffProportionalSeconds(t *testing.T) {
 		t.Fatalf("unexpected proportional difficulty %v", got)
 	}
 }
+func TestBoundedProportional(t *testing.T) {
+	for _, v := range []struct {
+		seconds int64
+		want    float64
+	}{{0, 20}, {400, 5}} {
+		d := NewVarDiff(&config.VarDiffOptions{MinDiff: 1, MaxDiff: 99999, TargetTime: 10, RetargetTime: 5})
+		now := time.Now().Unix()
+		d.LastRtc = now - 500
+		d.LastTimestamp = now - v.seconds
+		if got := d.CalcNextDiff(10); got != v.want || d.BufferSize < 1 {
+			t.Fatal(got)
+		}
+	}
+}

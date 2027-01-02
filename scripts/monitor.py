@@ -60,6 +60,7 @@ def sample(c, now, fetch=get):
         "pending_batches": a.get("pendingPaymentBatches", 0),
         "review_blocks": a.get("reviewBlocks", 0),
         "runtime_spec": a.get("runtimeSpecVersion", 0),
+        "runtime_transaction_version": a.get("runtimeTransactionVersion", 0),
         "payout_ready": int(bool(a.get("payoutCallReady"))),
         "rejected_10m": (p.get("shareStats10min") or {}).get("rejected", 0),
     }, issues

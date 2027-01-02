@@ -15,6 +15,7 @@ import (
 )
 
 type payoutIntent struct {
+	Daily        bool                `json:"daily,omitempty"`
 	Request      numenpayout.Request `json:"request"`
 	Extrinsic    string              `json:"extrinsic"`
 	Hash         string              `json:"hash"`
@@ -26,7 +27,8 @@ type payoutIntent struct {
 	PoolCutoff   int64               `json:"poolCutoff,omitempty"`
 }
 type payoutProgress struct {
-	State           string `json:"state"` // pending, paid, expired, review
+	PaidAt          int64  `json:"paidAt,omitempty"` // UTC inclusion seconds, display only
+	State           string `json:"state"`            // pending, paid, expired, review
 	NextHeight      uint64 `json:"nextHeight"`
 	LastAttempt     int64  `json:"lastAttempt,omitempty"`
 	FinalizedHeight uint64 `json:"finalizedHeight,omitempty"`
@@ -39,6 +41,8 @@ type payoutItem struct {
 	Progress payoutProgress
 }
 type payoutLedger struct {
+	dailyMinimum              *big.Int
+	lastDaily                 int64
 	feeCache                  map[string]payoutFeeCacheEntry
 	dir                       string
 	items                     map[string]payoutItem
@@ -172,6 +176,9 @@ func (p *payoutLedger) configure(o *config.NumenPayoutOptions, genesis string) e
 	return nil
 }
 func (p *payoutLedger) validateIntent(s *rewardLedger, i payoutIntent) error {
+	if i.Daily && (i.Mode != "pool" || i.PoolCutoff <= 0 || i.PoolCutoff != utcDay(i.CreatedAt)) {
+		return errors.New("invalid daily payout window")
+	}
 	switch i.Mode {
 	case "":
 		if i.SoloBlock != "" || i.CreatedAt != 0 || i.PoolCutoff != 0 {
@@ -249,7 +256,7 @@ func (p *payoutLedger) verifyReceipt(i payoutItem) error {
 	if err = json.Unmarshal(raw, &r); err != nil {
 		return err
 	}
-	if r.ID != i.ID || r.Genesis != i.Intent.Request.Genesis || r.BlockHash != i.Progress.FinalizedHash || r.Height != i.Progress.FinalizedHeight || r.ExtrinsicHash != i.Intent.Hash || !executedBy(i.Intent.Request, r.Runtime) {
+	if r.ID != i.ID || r.Genesis != i.Intent.Request.Genesis || r.BlockHash != i.Progress.FinalizedHash || r.Height != i.Progress.FinalizedHeight || r.ExtrinsicHash != i.Intent.Hash || !matchesPayoutRuntime(r.Runtime, i.Intent.Request) {
 		return errors.New("receipt identity mismatch")
 	}
 	m, err := strictHex(r.Metadata)
@@ -321,10 +328,11 @@ func (p *payoutLedger) commit(s *rewardLedger, intent payoutIntent) (payoutItem,
 	if intent.Mode == "" {
 		return payoutItem{}, attributionError("new payout intent must specify its mode")
 	}
-	if _, err := intent.Request.ValidateNew(); err != nil {
-		return payoutItem{}, err
-	}
-	if intent.Mode == "pool" {
+	if intent.Daily {
+		if err := p.validateDaily(s, intent, time.Now()); err != nil {
+			return payoutItem{}, err
+		}
+	} else if intent.Mode == "pool" {
 		cutoff := p.poolCutoff(time.Now())
 		first := p.poolStartedAt.Unix() + int64(config.NumenPoolPayoutIntervalSeconds)
 		if cutoff == 0 || intent.PoolCutoff < first || intent.PoolCutoff > cutoff ||
@@ -402,6 +410,11 @@ func (p *payoutLedger) update(i payoutItem) error {
 }
 func (s *rewardLedger) availableLocked() (map[string]*big.Int, map[string]*big.Int, map[string]*big.Int) {
 	balances, _, _, _ := s.sumsLocked()
+	return s.subtractDebitsLocked(balances)
+}
+
+// Accept only a fresh private copy returned by sumsLocked.
+func (s *rewardLedger) subtractDebitsLocked(balances map[string]*big.Int) (map[string]*big.Int, map[string]*big.Int, map[string]*big.Int) {
 	paid, held := map[string]*big.Int{}, map[string]*big.Int{}
 	if s.payouts != nil {
 		paid, held = s.payouts.debits()
@@ -417,11 +430,7 @@ func (s *rewardLedger) availableLocked() (map[string]*big.Int, map[string]*big.I
 	return balances, paid, held
 }
 func (p *payoutLedger) verifyStoredIntent(i payoutItem, meta []byte) error {
-	layout, err := metadataLayoutHash(meta)
-	if err != nil {
-		return err
-	}
-	if layout != i.Intent.MetadataHash {
+	if hashHex(meta) != i.Intent.MetadataHash {
 		return errors.New("payout metadata differs")
 	}
 	return validatePayoutCall(meta, i.Intent.Request)

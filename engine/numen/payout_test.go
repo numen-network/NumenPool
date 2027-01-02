@@ -38,11 +38,12 @@ func payoutMetadata() []byte {
 		pt(13, []string{"sp_runtime", "multiaddress", "MultiAddress"}, variantDef(vr("Id", 0, fs("", 4)))),
 		pt(14, nil, cat([]byte{6}, comp(2))),
 		pt(15, []string{"pallet_balances", "pallet", "Call"}, variantDef(vr("transfer_keep_alive", 3, fs("dest", 13), fs("value", 14)))),
-		pt(16, []string{"numen_runtime", "runtime", "RuntimeCall"}, variantDef(vr("Balances", 3, fs("", 15)), vr("Utility", 2, fs("", 18)))),
+		pt(16, []string{"numen_runtime", "runtime", "RuntimeCall"}, variantDef(vr("Timestamp", 1, fs("", 21)), vr("Balances", 3, fs("", 15)), vr("Utility", 2, fs("", 18)))),
 		pt(17, nil, cat([]byte{2}, comp(16))),
 		pt(18, []string{"pallet_utility", "pallet", "Call"}, variantDef(vr("batch_all", 2, fs("calls", 17)))),
 		pt(19, []string{"pallet_balances", "types", "AccountData"}, composite(fs("free", 2), fs("reserved", 2), fs("frozen", 2), fs("flags", 2))),
 		pt(20, []string{"frame_system", "AccountInfo"}, composite(fs("nonce", 1), fs("consumers", 1), fs("providers", 1), fs("sufficients", 1), fs("data", 19))),
+		pt(21, []string{"pallet_timestamp", "pallet", "Call"}, variantDef(vr("set", 0, fs("now", 14)))),
 	}
 	return cat([]byte("meta"), []byte{14}, comp(len(types)), cat(types...))
 }
@@ -80,7 +81,7 @@ func TestNativeFeesAndPayoutEvidence(t *testing.T) {
 	if err != nil || f.String() != "28" || review != 1 {
 		t.Fatalf("fees: %v %v %v", f, review, err)
 	}
-	req := numenpayout.Request{Genesis: "0x" + genesis, Sender: address, SpecVersion: 10400, TransactionVersion: 2, BirthHash: "0x" + strings.Repeat("a", 64), BirthHeight: 100, Recipients: []numenpayout.Recipient{{Address: otherWallet(), AmountAtomic: "123"}}}
+	req := numenpayout.Request{Genesis: "0x" + genesis, Sender: address, SpecVersion: 10300, TransactionVersion: 1, BirthHash: "0x" + strings.Repeat("a", 64), BirthHeight: 100, Recipients: []numenpayout.Recipient{{Address: otherWallet(), AmountAtomic: "123"}}}
 	if err = validatePayoutCall(payoutMetadata(), req); err != nil {
 		t.Fatal(err)
 	}
@@ -104,10 +105,12 @@ func TestNativeFeesAndPayoutEvidence(t *testing.T) {
 	}
 }
 func TestPayoutLostRPCFinalityRestart(t *testing.T) {
-	t.Run("POOL", func(t *testing.T) { testPayoutLostRPCFinalityRestart(t, false) })
-	t.Run("SOLO", func(t *testing.T) { testPayoutLostRPCFinalityRestart(t, true) })
+	t.Run("POOL", func(t *testing.T) { testPayoutLostRPCFinalityRestart(t, false, 10300, 1) })
+	t.Run("SOLO", func(t *testing.T) { testPayoutLostRPCFinalityRestart(t, true, 10300, 1) })
+	t.Run("POOL10400", func(t *testing.T) { testPayoutLostRPCFinalityRestart(t, false, 10400, 2) })
+	t.Run("SOLO10400", func(t *testing.T) { testPayoutLostRPCFinalityRestart(t, true, 10400, 2) })
 }
-func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
+func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool, spec, tx uint32) {
 	key := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{42}, 32))
 	sender, _ := numenpayout.Address(key.Public().(ed25519.PublicKey))
 	account, _ := numenpayout.Account(sender)
@@ -132,8 +135,11 @@ func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
 	if solo {
 		expectedAmount = "19800000000000000000"
 	}
-	expectedReq := numenpayout.Request{Genesis: "0x" + genesis, Sender: sender, SpecVersion: 10400, TransactionVersion: 2, BirthHash: birthHash, BirthHeight: 100, Nonce: 7, Recipients: []numenpayout.Recipient{{Address: recipient, AmountAtomic: expectedAmount}}}
+	expectedReq := numenpayout.Request{Genesis: "0x" + genesis, Sender: sender, SpecVersion: spec, TransactionVersion: tx, BirthHash: birthHash, BirthHeight: 100, Nonce: 7, Recipients: []numenpayout.Recipient{{Address: recipient, AmountAtomic: expectedAmount}}}
 	events := goodReceiptEvents(expectedReq, 0)
+	if spec == 10400 {
+		events = goodReceiptEvents(expectedReq, 1)
+	}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -166,7 +172,7 @@ func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
 				result = included
 			}
 		case "state_getRuntimeVersion":
-			result = runtimeIdentity{"numen-runtime", 10400, 2}
+			result = runtimeIdentity{"numen-runtime", spec, tx}
 		case "state_getMetadata":
 			result = numenpayout.Hex(metadata)
 		case "state_getStorage":
@@ -204,6 +210,9 @@ func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
 			if req.Params[0] == includedHash {
 				header = included
 				xs = []string{signed}
+				if spec == 10400 {
+					xs = []string{"0x280501000b1647dbd4a201", signed}
+				}
 			}
 			result = map[string]any{"block": map[string]any{"header": header, "extrinsics": xs}}
 		default:
@@ -211,7 +220,7 @@ func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": 1, "result": result})
 	})
-	s := &rewardLedger{dir: dir, policy: distributionPolicy{Genesis: genesis, RewardAddress: sender, Mode: "pool"}, minimum: big.NewInt(1), status: "preview", probe: rewardProbe{Status: "ready"}, records: map[string]rewardRecord{"block": {FoundAt: time.Now().Unix() - 601, RewardAtomic: "20000000000000000000", FeeAtomic: "0", Allocations: []rewardAllocation{{Address: recipient, AmountAtomic: "20000000000000000000"}}}}}
+	s := &rewardLedger{dir: dir, policy: distributionPolicy{Genesis: genesis, RewardAddress: sender, Mode: "pool"}, minimum: big.NewInt(1), status: "preview", probe: rewardProbe{UpdatedAt: time.Now().Unix(), Status: "ready", PayoutCallReady: true}, records: map[string]rewardRecord{"block": {FoundAt: time.Now().Unix() - 601, RewardAtomic: "20000000000000000000", FeeAtomic: "0", Allocations: []rewardAllocation{{Address: recipient, AmountAtomic: "20000000000000000000"}}}}}
 	if solo {
 		s.minimum = new(big.Int).SetUint64(2100000000000000000)
 		// 21 NUMN threshold intentionally exceeds the 19.8 NUMN SOLO reward.
@@ -279,6 +288,15 @@ func testPayoutLostRPCFinalityRestart(t *testing.T, solo bool) {
 		t.Fatal(err)
 	}
 	s.payouts = p3
+	if spec == 10400 {
+		if p3.items[pending.ID].Progress.PaidAt != 1798867470 {
+			t.Fatal("timestamp lost on restart")
+		}
+		rows, _, err := e.RecentPayouts(0)
+		if err != nil || len(rows) != 1 || rows[0].Recipient != recipient || rows[0].PaidAt != 1798867470 {
+			t.Fatal("missing persisted timestamp", rows, err)
+		}
+	}
 	if err = p3.configure(opts, genesis); err != nil {
 		t.Fatal(err)
 	}

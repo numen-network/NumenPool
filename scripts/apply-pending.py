@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply a saved admin draft offline before the coordinated signer/pool start."""
+"""Explicitly apply a reviewed legacy configuration draft offline."""
 import hashlib
 import json
 import os
@@ -136,6 +136,7 @@ def main():
     plan(new, check_task=rotating)
     if not rotating:relocate(a,b)
     atomic(Path(str(path)+".pre-maintenance"),raw)
+    new["api"].pop("admin", None)
     atomic(path,(json.dumps(new,indent=2)+"\n").encode())
     draft.unlink()
     print("Saved settings activated. Original journal retained if relocated or wallet rotated.")

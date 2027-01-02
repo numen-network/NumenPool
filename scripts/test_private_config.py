@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('private_config', Path(__file__).with_name('private-config.py'))
@@ -21,6 +22,29 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(c['numen']['accounting']['minimumPayoutAtomic'], str(5*10**18))
         values['POOL_PUBLIC_HOST'] = 'https://example.com:3032'
         with self.assertRaises(ValueError): m.render(values, base)
+
+    def test_daily_wizard(self):
+        values = {"MINIMUM_PAYOUT_NUMN":"1"}
+        with patch("builtins.input",side_effect=[""]):
+            m.ask_daily(values)
+        self.assertEqual(values["DAILY_PAYOUT_ENABLED"],"false")
+        with patch("builtins.input",side_effect=["bad","yes","0","1.1","0.125"]):
+            m.ask_daily(values)
+        self.assertEqual(values["DAILY_PAYOUT_ENABLED"],"true")
+        self.assertEqual(values["DAILY_MINIMUM_PAYOUT_NUMN"],"0.125")
+        self.assertEqual(m.daily_minimum("0.000000000000000001","1"),"1")
+        for v in ["-1","NaN","0","0.0000000000000000001","5",""]:
+            with self.assertRaises(ValueError):m.daily_minimum(v,"1")
+
+    def test_daily_render(self):
+        base = json.loads((m.ROOT / 'config.numen.example.json').read_text())
+        vals=dict(zip(m.KEYS, ['Example', 'nu2eF74vPT2U7r2zB193g9SCsZJ7xFToFUtqso9rgsfhyLz6h', '1', 'http://127.0.0.1:9944', '/tmp/test/shares.jsonl', '1', '10', '1', '', '200', 'pool.example.com']))
+        self.assertFalse(m.render(vals,base)["numen"]["payouts"]["dailyPayoutEnabled"])
+        vals.update(DAILY_PAYOUT_ENABLED="true",DAILY_MINIMUM_PAYOUT_NUMN="0.123456789012345678")
+        result=m.render(vals,base)["numen"]["payouts"]
+        self.assertTrue(result["dailyPayoutEnabled"])
+        self.assertEqual(result["dailyMinimumPayoutAtomic"],"123456789012345678")
+        self.assertEqual(result["dailySignAtomic"],str(200*10**18))
 
     def test_invalid_fields(self):
         base = json.loads((m.ROOT / 'config.numen.example.json').read_text())

@@ -50,8 +50,25 @@ func (e *Engine) selectMiningTask(ctx context.Context) (string, task, rpcClient,
 		}
 		return head, t, r, nil
 	}
+	// While the primary is failing, do not stall every healthy backup poll.
+	// Never bypass preflight and only reuse an endpoint still configured.
+	if e.miningHeightKnown && e.miningActiveURL != "" && e.miningActiveURL != primary.url && time.Now().Before(e.miningNextPrimaryCheck) {
+		for _, u := range endpoints {
+			if u == e.miningActiveURL {
+				backup := newRPC(u)
+				if bh, bt, height, err := fetch(backup); err == nil {
+					return accept(backup, bh, bt, height)
+				}
+				break
+			}
+		}
+	}
 	head, t, h, err := fetch(primary)
 	now := time.Now()
+	e.miningNextPrimaryCheck = time.Time{}
+	if err != nil && !errors.Is(err, errHeadChanged) {
+		e.miningNextPrimaryCheck = now.Add(5 * time.Second)
+	}
 	if err == nil {
 		if e.miningActiveURL == "" || e.miningActiveURL == primary.url {
 			return accept(primary, head, t, h)

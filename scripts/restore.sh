@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Dedicated local Redis, private systemd installation only.
 set -Eeuo pipefail
+# Keep project and dependency-tool output in English without changing the system locale.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=en
 umask 077
 [[ $EUID == 0 && $# == 3 ]] || { echo 'Usage: sudo scripts/restore.sh /opt/pool /absolute/backup.tar.gz.age /path/to/age-identity'; exit 1; }
 root=$(realpath "$1"); archive=$(realpath "$2"); state=/var/lib/numen-pool

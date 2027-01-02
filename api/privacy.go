@@ -1,40 +1,15 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
-	"net/http"
 
 	"github.com/numen-network/numen-pool/config"
 )
 
-// Miner addresses are not published as a list: public clients may only look up
-// an address they already know. Full indexes stay behind the admin session.
-
-type adminContextKey struct{}
-
-func withAdmin(r *http.Request, username string) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), adminContextKey{}, username))
-}
-
-// isAdmin reports whether the request arrived through an authenticated /admin-api session.
-func isAdmin(r *http.Request) bool {
-	_, ok := r.Context().Value(adminContextKey{}).(string)
-	return ok
-}
-
-// adminUser is the signed-in administrator, or "" outside an admin session.
-func adminUser(r *http.Request) string {
-	v, _ := r.Context().Value(adminContextKey{}).(string)
-	return v
-}
-
 // view hides the miner index from public responses but keeps its size.
-func (p PoolInfo) view(admin bool) PoolInfo {
+func (p PoolInfo) view() PoolInfo {
 	p.MinerCount = len(p.Miners)
-	if !admin {
-		p.Miners = nil
-	}
+	p.Miners = nil
 	return p
 }
 
@@ -78,13 +53,10 @@ func outputsFor(outputs []paymentOutput, address string) []paymentOutput {
 	return mine
 }
 
-// view returns everything to administrators. Public callers get pool-level
+// Public callers get pool-level
 // data (blocks, heights) plus only the records of the exact address they ask
 // for; other miners' addresses, balances and the internal fault text are hidden.
-func (s paymentStatus) view(admin bool, address string) paymentStatus {
-	if admin {
-		return s
-	}
+func (s paymentStatus) view(address string) paymentStatus {
 	public := paymentStatus{
 		Decimals:              s.Decimals,
 		Genesis:               s.Genesis,

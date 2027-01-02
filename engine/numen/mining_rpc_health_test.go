@@ -62,3 +62,14 @@ func TestMiningEndpointPreflight(t *testing.T) {
 		})
 	}
 }
+
+func TestRPCErrorRedaction(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"id": 1, "error": "secret-rpc-text"})
+	}))
+	defer srv.Close()
+	var v string
+	if err := newRPC(srv.URL).callOnce(context.Background(), "system_health", []any{}, &v, 65536); err == nil || strings.Contains(err.Error(), "secret-rpc-text") {
+		t.Fatal("raw upstream error exposed")
+	}
+}

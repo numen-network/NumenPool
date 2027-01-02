@@ -1,2 +1,4 @@
+> Historical release documentation. The web management interface and its setup commands were removed in v2.0.0; see the current README for terminal management.
+
 # RC16
 Live branding edits and installation policy visibility. Existing network settings remain editable. Wallet, journal, fees and payout policy are deliberately read-only: immutable ledger policies and signer limits require a separate migration. The admin balance reader no longer depends on the signing runtime allowlist; partial balance results are shown if spendable or accounting data cannot be read. Payout signing checks are unchanged. The root cause of the reported live balance failure has not been verified. Branding edits are persisted in config.numen.json; private-config.py apply can overwrite them from .env. Full Go and browser tests are pending.

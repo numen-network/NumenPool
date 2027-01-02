@@ -27,7 +27,7 @@ func TestSettingsWriteTheFileAndApplyIt(t *testing.T) {
 	h := newHarness(t)
 	before, _ := os.ReadFile(h.path)
 	doc := h.settings()
-	if !doc.InForce || doc.Settings.Ports[h.portA].Diff != 8 || doc.Settings.API.Admin.Username != "operator" {
+	if !doc.InForce || doc.Settings.Ports[h.portA].Diff != 8 {
 		t.Fatalf("settings: %+v", doc)
 	}
 
@@ -109,51 +109,18 @@ func TestSettingsRejectStaleOrInvalidChangesWithoutWriting(t *testing.T) {
 	}
 }
 
-func TestSettingsEndpoint(t *testing.T) {
+func TestHTTPSettingsRemoved(t *testing.T) {
 	h := newHarness(t)
-	if w := h.admin("GET", "/admin-api/settings", "", nil, ""); w.Code != 401 {
-		t.Fatalf("anonymous read: %d", w.Code)
+	before, _ := os.ReadFile(h.path)
+	for _, path := range []string{"/admin-api/settings", "/api/settings"} {
+		for _, method := range []string{"GET", "PUT", "POST"} {
+			if w := h.request(method, path, "obsolete", &http.Cookie{Name: "numen_admin_session", Value: "retired"}, `{"connectionTimeout":1500}`); w.Code != 404 {
+				t.Fatalf("%s %s: %d", method, path, w.Code)
+			}
+		}
 	}
-	login := h.admin("POST", "/admin-api/auth/login", "", nil, `{"username":"operator","password":"`+adminPassword+`"}`)
-	var session struct{ CSRFToken string }
-	_ = json.Unmarshal(login.Body.Bytes(), &session)
-	cookie := login.Result().Cookies()[0]
-
-	w := h.admin("GET", "/admin-api/settings", "", cookie, "")
-	var doc struct {
-		Version  string          `json:"version"`
-		Settings json.RawMessage `json:"settings"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil || w.Code != 200 || doc.Version == "" {
-		t.Fatalf("read: %d %s", w.Code, w.Body.String())
-	}
-	var s Settings
-	_ = json.Unmarshal(doc.Settings, &s)
-	s.ConnectionTimeout = 1500
-	body := func(version string, s interface{}) string {
-		b, _ := json.Marshal(map[string]interface{}{"version": version, "settings": s})
-		return string(b)
-	}
-
-	if w := h.admin("PUT", "/admin-api/settings", "", cookie, body(doc.Version, s)); w.Code != 403 {
-		t.Fatalf("write without CSRF: %d", w.Code)
-	}
-	if w := h.admin("PUT", "/admin-api/settings", session.CSRFToken, cookie, body("stale", s)); w.Code != http.StatusConflict {
-		t.Fatalf("stale write: %d", w.Code)
-	}
-	bad := s
-	bad.Ports = map[int]*config.PortOptions{}
-	if w := h.admin("PUT", "/admin-api/settings", session.CSRFToken, cookie, body(doc.Version, bad)); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "port") {
-		t.Fatalf("rejected write: %d %s", w.Code, w.Body.String())
-	}
-	if w := h.admin("PUT", "/admin-api/settings", session.CSRFToken, cookie, `{"version":"x"}`); w.Code != 400 {
-		t.Fatalf("malformed write: %d", w.Code)
-	}
-	w = h.admin("PUT", "/admin-api/settings", session.CSRFToken, cookie, body(doc.Version, s))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"actor":"operator@`) || h.pool.Live.Get().ConnectionTimeout != 1500 {
-		t.Fatalf("write: %d %s", w.Code, w.Body.String())
-	}
-	if w := h.admin("GET", "/api/settings", "", nil, ""); w.Code == 200 {
-		t.Fatal("settings reachable on the public API")
+	after, _ := os.ReadFile(h.path)
+	if !bytes.Equal(before, after) || h.pool.Live.Get().ConnectionTimeout != 600 {
+		t.Fatal("HTTP modified configuration")
 	}
 }

@@ -14,12 +14,12 @@ func TestPoolDirectory(t *testing.T) {
 
 	for path, contentType := range map[string]string{
 		"/": "text/html", "/directory/style.css": "text/css", "/directory/app.js": "text/javascript",
-		"/directory/logos/nitopool.webp": "image/webp",
+		"/directory/logos/nitopool.webp":    "image/webp",
 		"/directory/logos/ninjaraider.webp": "image/webp",
-		"/directory/logos/axehub.webp": "image/webp",
-		"/directory/logos/rplant.webp": "image/webp",
-		"/directory/logos/diffpool.svg": "image/svg+xml",
-		"/directory/logos/pouncepool.svg": "image/svg+xml",
+		"/directory/logos/axehub.webp":      "image/webp",
+		"/directory/logos/rplant.webp":      "image/webp",
+		"/directory/logos/diffpool.svg":     "image/svg+xml",
+		"/directory/logos/pouncepool.svg":   "image/svg+xml",
 	} {
 		w := call(s, "GET", path, "", nil, "")
 		if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), contentType) || w.Body.Len() == 0 {
@@ -100,8 +100,8 @@ func TestPoolDirectory(t *testing.T) {
 	if w := call(s, "GET", "/directory/private.json", "", nil, ""); w.Code != http.StatusNotFound {
 		t.Fatal("unexpected directory asset")
 	}
-	if w := call(s, "GET", "/admin-api/probe", "", nil, ""); w.Code != http.StatusUnauthorized {
-		t.Fatal("admin protection changed")
+	if w := call(s, "GET", "/admin-api/probe", "", nil, ""); w.Code != http.StatusNotFound {
+		t.Fatal("retired management API reachable")
 	}
 	if w := call(s, "GET", "/dashboard/", "", nil, ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `href="/">All pools</a>`) {
 		t.Fatal("dashboard or return link missing")
@@ -121,4 +121,3 @@ func TestPoolDirectoryEscapesConfiguredName(t *testing.T) {
 		t.Fatal("other operators must not inherit 3DPool's monogram or account")
 	}
 }
-

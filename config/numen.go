@@ -34,13 +34,15 @@ type NumenAccountingOptions struct {
 // Native Numen payout configuration.
 // Activation is explicit; the signer key is never part of pool configuration.
 type NumenPayoutOptions struct {
-	Enabled            bool   `json:"enabled"`
-	ConfirmGenesis     string `json:"confirmGenesis"`
-	SignerSocket       string `json:"signerSocket"`
-	MaxBatchRecipients int    `json:"maxBatchRecipients"`
-	MaxBatchAtomic     string `json:"maxBatchAtomic"`
-	DailySignAtomic    string `json:"dailySignAtomic,omitempty"`
-	MaxFeeAtomic       string `json:"maxFeeAtomic"`
-	ReserveAtomic      string `json:"reserveAtomic"`
-	IntervalSeconds    int    `json:"intervalSeconds"` // legacy setting; effective interval is fixed
+	DailyPayoutEnabled       bool   `json:"dailyPayoutEnabled,omitempty"`
+	DailyMinimumPayoutAtomic string `json:"dailyMinimumPayoutAtomic,omitempty"`
+	Enabled                  bool   `json:"enabled"`
+	ConfirmGenesis           string `json:"confirmGenesis"`
+	SignerSocket             string `json:"signerSocket"`
+	MaxBatchRecipients       int    `json:"maxBatchRecipients"`
+	MaxBatchAtomic           string `json:"maxBatchAtomic"`
+	DailySignAtomic          string `json:"dailySignAtomic,omitempty"`
+	MaxFeeAtomic             string `json:"maxFeeAtomic"`
+	ReserveAtomic            string `json:"reserveAtomic"`
+	IntervalSeconds          int    `json:"intervalSeconds"` // legacy setting; effective interval is fixed
 }

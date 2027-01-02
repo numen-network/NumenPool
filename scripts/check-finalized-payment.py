@@ -19,7 +19,7 @@ def fetch(url, data=None):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--api', required=True, help='Full pool payments endpoint, e.g. http://127.0.0.1:20000/api/payments')
-    p.add_argument('--rpc', default='http://127.0.0.1:9933')
+    p.add_argument('--rpc', default='http://127.0.0.1:9944')
     p.add_argument('--address', required=True)
     p.add_argument('--hash', required=True, help='Expected payout extrinsic hash')
     p.add_argument('--amount-atomic', required=True, type=int)

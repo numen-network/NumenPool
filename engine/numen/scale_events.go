@@ -149,36 +149,19 @@ func readFields(r *scaleReader) []field {
 	return out
 }
 func parseRegistry(metadata []byte) (registry, error) {
-	g, _, err := parseRegistrySize(metadata)
-	return g, err
-}
-
-// metadataLayoutHash commits to the metadata version and the complete type
-// registry, which define every call and event encoding. The rest of the
-// metadata contains storage defaults and constants evaluated at the queried
-// block (e.g. pallet-revive's EthBlockBuilderIR default embeds the current base
-// fee), so a hash of the whole blob changes while the runtime does not.
-func metadataLayoutHash(metadata []byte) (string, error) {
-	_, n, err := parseRegistrySize(metadata)
-	if err != nil {
-		return "", err
-	}
-	return hashHex(metadata[:n]), nil
-}
-func parseRegistrySize(metadata []byte) (registry, int, error) {
 	r := scale(metadata)
 	if !bytes.Equal(r.take(4), []byte("meta")) {
-		return nil, 0, errors.New("metadata magic mismatch")
+		return nil, errors.New("metadata magic mismatch")
 	}
 	if ver := r.u8(); ver != 14 && ver != 15 {
-		return nil, 0, fmt.Errorf("unsupported metadata version %d", ver)
+		return nil, fmt.Errorf("unsupported metadata version %d", ver)
 	}
 	out := registry{}
 	n := r.count(50000)
 	for i := 0; i < n && r.err == nil; i++ {
 		id := r.id()
 		if _, exists := out[id]; exists {
-			return nil, 0, errors.New("duplicate portable type")
+			return nil, errors.New("duplicate portable type")
 		}
 		t := portable{path: strings.Join(r.texts(), "::")}
 		params := r.count(1000)
@@ -224,9 +207,9 @@ func parseRegistrySize(metadata []byte) (registry, int, error) {
 		out[id] = t
 	}
 	if r.err != nil {
-		return nil, 0, r.err
+		return nil, r.err
 	}
-	return out, r.p, nil
+	return out, nil
 }
 
 func (g registry) get(r *scaleReader, id uint32) portable {
@@ -343,12 +326,12 @@ type depositEvidence struct {
 	index        int
 }
 
-// For explicitly verifiable runtimes, a unique positive finalization
+// For the explicitly supported runtime, a unique positive finalization
 // Balances.Deposit to the PoW author is used as subsidy evidence. The amount
 // is read from the event, not an emission schedule. Unknown runtimes remain
 // fail-closed: event layout alone cannot establish reward semantics.
 func decodeSubsidy(metadata, events, account []byte, runtime runtimeIdentity, _ uint64) (depositEvidence, error) {
-	if !verifiableRuntime(runtime) {
+	if !supportedRuntime(runtime) {
 		return depositEvidence{}, fmt.Errorf("unsupported runtime: name=%q spec=%d transaction=%d", runtime.SpecName, runtime.SpecVersion, runtime.TransactionVersion)
 	}
 	g, err := parseRegistry(metadata)
